@@ -1,0 +1,23 @@
+export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+
+const DAY = 86_400_000
+const ms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
+
+export const daysBetween = (from: string, to: string) => Math.round((ms(to) - ms(from)) / DAY)
+export const formatDay = (iso: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) =>
+  new Date(ms(iso)).toLocaleDateString('en-PH', { ...options, timeZone: 'UTC' })
+
+/** Whole months covering every date given, with a way to place a date along them in percent. */
+export function monthScale(dates: string[]) {
+  const sorted = [...dates].sort()
+  const first = new Date(ms(sorted[0]!))
+  const last = new Date(ms(sorted[sorted.length - 1]!))
+  const start = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1)
+  const end = Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1)
+  const at = (t: number) => ((t - start) / (end - start)) * 100
+  const months: { label: string; left: number }[] = []
+  for (let d = new Date(start); d.getTime() < end; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
+    months.push({ label: d.toLocaleDateString('en-PH', { month: 'short', timeZone: 'UTC' }), left: at(d.getTime()) })
+  }
+  return { months, at: (iso: string) => at(ms(iso)) }
+}
