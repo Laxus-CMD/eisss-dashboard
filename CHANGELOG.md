@@ -13,6 +13,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 ### Maintenance
 
 - changelog: Record every change in a changelog and version log (#1) (73ee5d6)
+- Add lint, tests and CI on every pull request (#3) (f0db055)
 
 ## [0.2.0] - 2026-12-15
 
