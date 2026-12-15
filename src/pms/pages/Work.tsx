@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { cn, daysBetween } from '../../lib'
-import { PRIORITIES, TASK_STATUSES, TODAY, type Db, type Task, type TaskStatus } from '../model'
+import { PRIORITIES, TASK_STATUSES, TODAY, type Task, type TaskStatus } from '../model'
 import { overlaps, phaseStatus, timelineSummary } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, Chip, day, Empty, Field, NewButton, PageHead, SearchBox, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col } from '../ui'
@@ -15,7 +15,7 @@ const dueText = (t: Task) => {
 }
 const late = (t: Task) => t.status !== 'Completed' && t.due < TODAY
 
-function moveTask(db: Db, t: Task, status: TaskStatus) {
+function moveTask(t: Task, status: TaskStatus) {
   if (t.status === status) return
   commit({ action: 'update', type: 'Task', refId: t.id, ref: t.name, old: { task_status: t.status }, new: { task_status: status } }, (d) => {
     const x = d.tasks.find((k) => k.id === t.id)!
@@ -56,9 +56,9 @@ export function MyTasks() {
                   </div>
                   <span className={cn('num text-sm', late(t) ? 'font-medium text-late' : 'text-mute')}>{dueText(t)}</span>
                   <Status s={t.status} />
-                  {t.status === 'Not Started' && <button type="button" className="btn" onClick={() => moveTask(db, t, 'In Progress')}>Start</button>}
-                  {t.status !== 'Completed' && <button type="button" className="btn-main" onClick={() => moveTask(db, t, 'Completed')}><Check size={15} aria-hidden />Complete</button>}
-                  {t.status === 'Completed' && <button type="button" className="btn" onClick={() => moveTask(db, t, 'In Progress')}>Reopen</button>}
+                  {t.status === 'Not Started' && <button type="button" className="btn" onClick={() => moveTask(t, 'In Progress')}>Start</button>}
+                  {t.status !== 'Completed' && <button type="button" className="btn-main" onClick={() => moveTask(t, 'Completed')}><Check size={15} aria-hidden />Complete</button>}
+                  {t.status === 'Completed' && <button type="button" className="btn" onClick={() => moveTask(t, 'In Progress')}>Reopen</button>}
                 </li>
               ))}
             </ul>
@@ -190,7 +190,7 @@ export function Kanban() {
     e.preventDefault()
     setOver(null)
     const t = db.tasks.find((k) => k.id === e.dataTransfer.getData('text/plain'))
-    if (t) moveTask(db, t, status)
+    if (t) moveTask(t, status)
   }
   return (
     <div>
@@ -223,8 +223,8 @@ export function Kanban() {
                     </div>
                     {editable && (
                       <div className="mt-2 flex justify-between gap-1 border-t border-line pt-2">
-                        <button type="button" disabled={si === 0} onClick={() => moveTask(db, t, TASK_STATUSES[si - 1]!)} aria-label={`Move ${t.name} to ${TASK_STATUSES[si - 1] ?? ''}`} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs text-mute hover:bg-side hover:text-ink disabled:invisible"><ArrowLeft size={13} aria-hidden />{TASK_STATUSES[si - 1]}</button>
-                        <button type="button" disabled={si === 2} onClick={() => moveTask(db, t, TASK_STATUSES[si + 1]!)} aria-label={`Move ${t.name} to ${TASK_STATUSES[si + 1] ?? ''}`} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs text-mute hover:bg-side hover:text-ink disabled:invisible">{TASK_STATUSES[si + 1]}<ArrowRight size={13} aria-hidden /></button>
+                        <button type="button" disabled={si === 0} onClick={() => moveTask(t, TASK_STATUSES[si - 1]!)} aria-label={`Move ${t.name} to ${TASK_STATUSES[si - 1] ?? ''}`} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs text-mute hover:bg-side hover:text-ink disabled:invisible"><ArrowLeft size={13} aria-hidden />{TASK_STATUSES[si - 1]}</button>
+                        <button type="button" disabled={si === 2} onClick={() => moveTask(t, TASK_STATUSES[si + 1]!)} aria-label={`Move ${t.name} to ${TASK_STATUSES[si + 1] ?? ''}`} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs text-mute hover:bg-side hover:text-ink disabled:invisible">{TASK_STATUSES[si + 1]}<ArrowRight size={13} aria-hidden /></button>
                       </div>
                     )}
                   </li>

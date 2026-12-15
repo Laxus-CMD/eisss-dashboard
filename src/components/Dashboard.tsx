@@ -12,7 +12,7 @@ import { APPROVAL_PAGES, useWaitingForMe, type ApprovalPage } from '../pms/waiti
 import { openCommandMenu, SHORTCUT } from './CommandMenu'
 import Folder, { MARKS } from './dashboard/Folder'
 import { BudgetBurn, RiskMatrix, ScheduleStrip, STATE_FILL, STATE_TEXT, Workload } from './dashboard/Insights'
-import { FilterContext, HEALTH_STATES, useFilter, useManagers, useMetrics, type Attention, type DashFilter, type HealthState, type ProjectRow } from './dashboard/metrics'
+import { FilterContext, HEALTH_STATES, useFilter, useManagers, useMetrics, type Attention, type DashFilter, type ProjectRow } from './dashboard/metrics'
 import Picker from './Picker'
 
 // The chart library is large, so charts load after the rest of the page is on screen.

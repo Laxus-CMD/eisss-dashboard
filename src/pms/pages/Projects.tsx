@@ -29,8 +29,6 @@ export default function Projects() {
   const needle = q.trim().toLowerCase()
   const rows = live.filter((p) => (!status || p.status === status) && (!cls || p.classification === cls) && (!needle || `${p.woNumber} ${p.name} ${nameOf.customer(db, p.customerId)} ${nameOf.emp(db, p.managerId)}`.toLowerCase().includes(needle)))
     .sort((a, b) => b.woDate.localeCompare(a.woDate))
-  const budget = sum(rows, projectBudget)
-  const spent = sum(rows, (p) => projectSpend(db, p, actuals))
   const over = rows.filter((p) => budgetHealth(projectBudget(p), projectSpend(db, p, actuals), db.settings) === 'Over Budget')
 
   const cols: Col<Project>[] = [

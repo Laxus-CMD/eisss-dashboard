@@ -194,6 +194,7 @@ export function Sheet({ open, title, sub, onClose, children, footer, wide }: { o
     if (!open && d.open) d.close()
   }, [open])
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
     <dialog ref={ref} aria-label={title} className={cn('sheet', wide && '!max-w-[920px]')} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {open && (
         <div className="flex h-full flex-col">
@@ -229,6 +230,7 @@ export function Ask({ open, title, body, confirm, danger, needText, minLength = 
     onConfirm(text.trim())
   }
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
     <dialog ref={ref} aria-label={title} className="modal" onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {open && (
         <form className="grid gap-3 p-5" onSubmit={(e) => { e.preventDefault(); go() }}>

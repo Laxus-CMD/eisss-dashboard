@@ -86,6 +86,7 @@ export default function CommandMenu() {
 
   let last = ''
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
     <dialog ref={dlg} aria-label="Search and actions" className="palette" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
       <div className="flex max-h-[min(560px,80dvh)] flex-col">
         <div className="relative border-b border-line">
@@ -113,6 +114,7 @@ export default function CommandMenu() {
             return (
               <li key={i.id} role="presentation">
                 {head && <p role="presentation" className="px-3 pb-1 pt-3 text-xs font-medium text-mute">{head}</p>}
+                {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- focus stays in the search field or list, which drives options through aria-activedescendant */}
                 <div
                   id={`cmd-${n}`}
                   role="option"

@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { addDays, PAYMENT_METHODS, TODAY, type CostEntry, type CostLine, type PaymentMethod } from '../model'
 import { actualsByLine, downloadCsv, entryGross, peso, shortPeso, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
+import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Toolbar, type Col, useDeepLink } from '../ui'
 import { IconBtn } from './Projects'
 import { axis, ChartTip, GRID } from './chartkit'
 import Picker from '../../components/Picker'
