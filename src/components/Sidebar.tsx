@@ -1,7 +1,8 @@
 import { ChevronDown, Menu, Search, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn, storage } from '../lib'
-import { href, NAV, nameOf, usePage, type NavEntry, type NavSection } from '../nav'
+import { href, nameOf, usePage, type NavEntry, type NavSection } from '../nav'
+import { visibleNav } from '../pms/access'
 import { useSession } from '../pms/store'
 import { useWaitingForMe } from '../pms/waiting'
 import { openCommandMenu, SHORTCUT } from './CommandMenu'
@@ -70,7 +71,7 @@ function Section({ s, page, badges }: { s: NavSection; page: string; badges: Rec
     if (e.items) return <Group key={e.label} entry={e} page={page} badges={badges} />
     const on = e.label === page || !!e.views?.includes(page)
     return (
-      <a key={e.label} href={href(e.label)} aria-current={on ? 'page' : undefined} className={link(on)}>
+      <a key={e.label} href={href(e.views?.[0] ?? e.label)} aria-current={on ? 'page' : undefined} className={link(on)}>
         <e.icon size={18} aria-hidden className="shrink-0" />
         <span className="truncate">{nameOf(e.label)}</span>
       </a>
@@ -101,11 +102,13 @@ function SearchButton() {
 function Links() {
   const page = usePage()
   const badges = useBadges()
+  const { can } = useSession()
+  const nav = useMemo(() => visibleNav(can), [can])
   return (
     <>
       <div className="px-3 pb-3"><SearchButton /></div>
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        {NAV.map((s, i) => <Section key={s.title ?? i} s={s} page={page} badges={badges} />)}
+        {nav.map((s, i) => <Section key={s.title ?? i} s={s} page={page} badges={badges} />)}
       </nav>
       <Foot />
     </>

@@ -3,6 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { cn, formatDay } from '../lib'
 import Picker from '../components/Picker'
 import { go, href, nameOf, placeOf, tabName, usePage, useRoute } from '../nav'
+import { canOpen } from './access'
+import { useSession } from './store'
 
 export const day = (iso: string) => (iso ? formatDay(iso.slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
 
@@ -11,8 +13,10 @@ export const day = (iso: string) => (iso ? formatDay(iso.slice(0, 10), { month: 
 /** The page title, its count, its main actions, and tabs for sibling views. */
 export function PageHead({ title, count, children }: { title: string; count?: string; children?: ReactNode }) {
   const page = usePage()
+  const { can } = useSession()
   const place = placeOf(page)
-  const views = place?.entry.views
+  // Tabs show only the views this role can open.
+  const views = place?.entry.views?.filter((v) => canOpen(v, can))
   // The heading is the menu name, so the two always agree. A group of views shares one heading; the tab says which view.
   const heading = !place ? title : views ? nameOf(place.entry.label) : place.entry.items ? `${nameOf(place.entry.label)}: ${nameOf(page)}` : nameOf(page)
   return (
