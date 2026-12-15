@@ -2,9 +2,9 @@ import { Plus, Receipt, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, PAYMENT_METHODS, TODAY, type Invoice, type LiqLine, type LiqStatus, type Liquidation, type Milestone, type MilestoneStatus, type PaymentMethod } from '../model'
-import { invoiceStatus, liquidationTotals, paidOn, peso, shortPeso, signers, sum } from '../rules'
+import { invoiceStatus, liquidationTotals, nextNumber, paidOn, peso, shortPeso, signers, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, day, Dl, Empty, Field, History, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col } from '../ui'
+import { Ask, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
 import { IconBtn } from './Projects'
 import Picker from '../../components/Picker'
@@ -72,7 +72,7 @@ function LiqSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const moves = Object.entries(LIQ_MOVES).filter(([, m]) => m.from.includes(l.status)).map(([a, m]) => {
     let why = can(m.perm) ? '' : `Needs the ${m.perm} permission`
     if (!why && db.settings.sod && a === 'check' && (s.preparer === user.id || s.submitter === user.id)) why = 'You prepared this. Someone else must check it.'
-    if (!why && db.settings.sod && a === 'approve' && (s.endorser === user.id || s.preparer === user.id)) why = 'You prepared or checked this. Someone else must approve it.'
+    if (!why && db.settings.sod && a === 'approve' && (s.endorser === user.id || s.preparer === user.id || s.submitter === user.id)) why = 'You prepared or checked this. Someone else must approve it.'
     return { a, m, why }
   })
   return (
@@ -123,8 +123,10 @@ function LiqForm({ onClose }: { onClose: () => void }) {
     setE(x)
     if (Object.keys(x).length) return
     const id = uid('liq')
-    const number = `LIQ-2026-${String(db.liqs.length + 3).padStart(4, '0')}`
+    const series = nextNumber(db, `LIQ-${TODAY.slice(0, 4)}`, db.liqs.map((k) => k.number))
+    const number = series.number
     commit({ action: 'create', type: 'Liquidation', refId: id, ref: number, old: null, new: { status: submit ? 'Submitted' : 'Draft', total_gross: t.gross } }, (d) => {
+      d.seq[series.key] = series.n
       d.liqs.unshift({ ...draft, id, number, status: submit ? 'Submitted' : 'Draft', history: [{ action: 'Created', by: user.id, at: TODAY }, ...(submit ? [{ action: 'Submitted', by: user.id, at: TODAY }] : [])] })
     })
     toast(`${number} ${submit ? 'submitted' : 'saved'}`)
@@ -147,7 +149,7 @@ function LiqForm({ onClose }: { onClose: () => void }) {
               <Field label="OR / SI #">{(p) => <input {...p} value={l.receipt} onChange={(ev) => up(i, { receipt: ev.target.value })} className="input" />}</Field>
               <Field label="Particulars" className="sm:col-span-2">{(p) => <input {...p} value={l.particulars} onChange={(ev) => up(i, { particulars: ev.target.value })} className="input" />}</Field>
               <Field label="Budget line">{(p) => <Picker {...p} value={`${l.accountId}|${l.costCenterId}`} onChange={(ev) => { const [a, c] = ev.target.value.split('|'); up(i, { accountId: a!, costCenterId: c! }) }} className="input"><option value="|">Select…</option>{project?.budgets.map((b) => <option key={b.id} value={`${b.accountId}|${b.costCenterId}`}>{nameOf.account(db, b.accountId)} · {nameOf.cc(db, b.costCenterId)}</option>)}</Picker>}</Field>
-              <Field label="Gross amount">{(p) => <input {...p} inputMode="decimal" value={l.gross || ''} onChange={(ev) => up(i, { gross: Number(ev.target.value) || 0 })} className="input num" />}</Field>
+              <Field label="Gross amount">{(p) => <MoneyInput {...p} value={l.gross} onChange={(n) => up(i, { gross: n })} />}</Field>
               <Field label="EWT rate">{(p) => <Picker {...p} value={l.ewtRate} onChange={(ev) => up(i, { ewtRate: Number(ev.target.value) })} className="input">{[0, 0.01, 0.02].map((r) => <option key={r} value={r}>{r * 100}%</option>)}</Picker>}</Field>
               <label className="inline-flex min-h-9 items-center gap-2 self-end text-sm"><input type="checkbox" checked={l.vatable} onChange={(ev) => up(i, { vatable: ev.target.checked })} className="size-4 accent-[rgb(var(--ink))]" />VAT receipt</label>
             </div>
@@ -167,15 +169,16 @@ function LiqForm({ onClose }: { onClose: () => void }) {
 
 export function Milestones() {
   const { db, can } = useSession()
-  const billed = db.projects.filter((p) => !p.archived && db.milestones.some((m) => m.projectId === p.id))
-  const [projectId, setProjectId] = useState(billed.find((p) => p.status === 'In Progress')?.id ?? billed[0]?.id ?? '')
+  const active = db.projects.filter((p) => !p.archived)
+  const billed = active.filter((p) => db.milestones.some((m) => m.projectId === p.id))
+  const [projectId, setProjectId] = useState(billed.find((p) => p.status === 'In Progress')?.id ?? billed[0]?.id ?? active[0]?.id ?? '')
   const [ask, setAsk] = useState<null | { kind: 'milestone' } | { kind: 'invoice'; m: Milestone } | { kind: 'payment'; inv: Invoice; m: Milestone }>(null)
   const list = db.milestones.filter((m) => m.projectId === projectId).sort((a, b) => a.due.localeCompare(b.due))
   const allInv = db.milestones.flatMap((m) => m.invoices)
   const outstanding = sum(allInv.filter((i) => i.stored !== 'Cancelled' && i.stored !== 'Draft'), (i) => i.amount - paidOn(i))
   const overdue = allInv.filter((i) => ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i)) && i.due < TODAY)
   const chart = list.map((m) => ({ name: m.name, Due: m.amountDue, Invoiced: sum(m.invoices.filter((i) => i.stored !== 'Cancelled'), (i) => i.amount), Paid: sum(m.invoices, paidOn) }))
-  const edit = can('milestones.edit') || can('milestones.create')
+  const edit = can('milestones.edit')
   return (
     <div>
       <PageHead title="Project Milestones" count={`${db.milestones.length} milestones · ${allInv.length} invoices`}>
@@ -186,7 +189,7 @@ export function Milestones() {
         <Tile label="Overdue invoices" value={String(overdue.length)} tone={overdue.length ? 'late' : undefined} note={overdue.length ? shortPeso(sum(overdue, (i) => i.amount - paidOn(i))) : 'None'} />
       </Tiles>
       <Toolbar>
-        <Select label="Project" value={projectId} onChange={(v) => setProjectId(v)} options={billed.map((p) => ({ value: p.id, label: `${p.woNumber} · ${p.name}` }))} className="min-w-[260px] flex-1 sm:max-w-md" />
+        <Select label="Project" value={projectId} onChange={(v) => setProjectId(v)} options={active.map((p) => ({ value: p.id, label: `${p.woNumber} · ${p.name}` }))} className="min-w-[260px] flex-1 sm:max-w-md" />
       </Toolbar>
       {list.length === 0 ? <Empty>No milestones for this project.</Empty> : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
@@ -233,7 +236,7 @@ export function Milestones() {
                           <span className="num text-mute">Issued {day(i.issued)} · due {day(i.due)}</span>
                           <span className="ml-auto num">{peso(i.amount)}</span>
                           <Status s={st} />
-                          {st !== 'Paid' && st !== 'Cancelled' && edit && <button type="button" className="btn !min-h-8 !px-3 text-sm" onClick={() => setAsk({ kind: 'payment', inv: i, m })}>Log payment</button>}
+                          {st !== 'Paid' && st !== 'Cancelled' && st !== 'Draft' && edit && <button type="button" className="btn !min-h-8 !px-3 text-sm" onClick={() => setAsk({ kind: 'payment', inv: i, m })}>Log payment</button>}
                           {i.payments.length > 0 && <span className="w-full text-xs text-mute">Paid {peso(paidOn(i))} · balance {peso(Math.max(0, i.amount - paidOn(i)))} · {i.payments.map((p) => `${p.reference} on ${day(p.date)}`).join(', ')}</span>}
                         </li>
                       )
@@ -284,6 +287,8 @@ function MilestoneForm({ projectId, onClose }: { projectId: string; onClose: () 
 }
 
 function InvoiceForm({ m, onClose }: { m: Milestone; onClose: () => void }) {
+  const { db } = useSession()
+  const allNumbers = db.milestones.flatMap((k) => k.invoices.map((i) => i.number.toLowerCase()))
   const left = m.amountDue - sum(m.invoices.filter((i) => i.stored !== 'Cancelled'), (i) => i.amount)
   const [d, setD] = useState({ number: '', amount: String(left), issued: TODAY, due: addDays(TODAY, 30), stored: 'Sent' as Invoice['stored'] })
   const [e, setE] = useState<Record<string, string>>({})
@@ -291,6 +296,7 @@ function InvoiceForm({ m, onClose }: { m: Milestone; onClose: () => void }) {
     <MiniForm title={`Issue invoice · ${m.name}`} onClose={onClose} onSave={() => {
       const x: Record<string, string> = {}
       if (!d.number.trim()) x.number = 'Invoice number is required.'
+      else if (allNumbers.includes(d.number.trim().toLowerCase())) x.number = 'Another invoice has this number.'
       const a = Number(d.amount)
       if (!(a > 0)) x.amount = 'Enter the invoice amount.'
       else if (a > left + 0.005) x.amount = `Only ${peso(left, true)} is left to bill on this milestone.`
@@ -324,6 +330,7 @@ function PaymentForm({ m, inv, onClose }: { m: Milestone; inv: Invoice; onClose:
       if (!(a > 0)) x.amount = 'Enter the amount paid.'
       else if (a > bal + 0.005) x.amount = `The balance is only ${peso(bal, true)}.`
       if (d.date > TODAY) x.date = 'Payment date cannot be in the future.'
+      if (inv.stored === 'Draft' || inv.stored === 'Cancelled') x.amount = 'Send the invoice before logging a payment on it.'
       setE(x)
       if (Object.keys(x).length) return
       const id = uid('pay')
