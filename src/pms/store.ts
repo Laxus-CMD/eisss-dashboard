@@ -1,26 +1,65 @@
 // One in-browser copy of the sample data. Changes are kept in this browser until reset.
 import { useSyncExternalStore } from 'react'
 import { sampleData, TODAY, type Audit, type Db } from './model'
+import { AUDIT_CAP, parseSaved, serialize } from './persist'
 
+/** The key keeps its old name so data saved before versioning is found and migrated. */
 const KEY = 'eiss-pms.sample.v1'
+/** Counts saves across tabs. Another tab that sees it rise reloads before its next change. */
+const REV = `${KEY}.rev`
+const BACKUP = `${KEY}.backup`
 const listeners = new Set<() => void>()
 
+const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const write = (k: string, v: string) => { try { localStorage.setItem(k, v); return true } catch { return false } }
+
+/** A message to show once the app is up, when saved data could not be used. */
+let notice = ''
+
 function load(): Db {
-  try {
-    const saved = localStorage.getItem(KEY)
-    if (saved) return JSON.parse(saved) as Db
-  } catch { /* fall back to fresh sample data */ }
+  const saved = read(KEY)
+  if (!saved) return sampleData()
+  const db = parseSaved(saved, sampleData())
+  if (db) return db
+  // Keep what could not be read, so nothing is lost for good, and start from the sample.
+  write(BACKUP, saved)
+  notice = 'Saved data from an older or newer version could not be opened. A copy was kept and the sample was restored.'
   return sampleData()
 }
 
 let db = load()
+let rev = Number(read(REV) ?? 0)
 let n = Date.now() % 100000
 
 export const uid = (prefix: string) => `${prefix}${(++n).toString(36)}${Math.random().toString(36).slice(2, 5)}`
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn) }
 const emit = () => listeners.forEach((fn) => fn())
+
+/** Saves the database. When storage is full it drops older audit entries and tries again, then says so. */
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* storage full or blocked: changes last for this visit */ }
+  if (write(KEY, serialize(db)) && write(REV, String(rev))) return
+  if (db.audit.length > 200) {
+    db = { ...db, audit: db.audit.slice(0, 200) }
+    if (write(KEY, serialize(db)) && write(REV, String(rev))) return toast('Storage was nearly full, so older audit entries were removed.')
+  }
+  toast('Changes are not being saved. This browser\'s storage is full or blocked, so they will be lost on reload.')
+}
+
+/** Picks up a newer copy saved by another tab, so a change here never overwrites one made there. */
+function catchUp() {
+  const theirs = Number(read(REV) ?? 0)
+  if (theirs <= rev) return false
+  const saved = read(KEY)
+  const next = saved ? parseSaved(saved, sampleData()) : null
+  rev = theirs
+  if (next) { db = next; return true }
+  return false
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === REV && catchUp()) { emit(); toast('Updated with changes made in another tab.') }
+  })
 }
 
 export const useDb = () => useSyncExternalStore(subscribe, () => db)
@@ -33,13 +72,17 @@ export interface Change { action: string; type: string; refId: string; ref: stri
 
 /** Every change goes through here, with its audit entry. */
 export function commit(change: Change | null, fn: (d: Db) => void) {
+  catchUp()
   const next = structuredClone(db)
   fn(next)
   if (change) {
-    const entry: Audit = { id: uid('aud'), at: now(), userId: next.currentUserId, ip: '10.0.1.24', old: null, new: null, ...change } as Audit
+    // A sample app has no real address to record.
+    const entry: Audit = { id: uid('aud'), at: now(), userId: next.currentUserId, ip: 'sample', old: null, new: null, ...change } as Audit
     next.audit.unshift(entry)
+    if (next.audit.length > AUDIT_CAP) next.audit.length = AUDIT_CAP
   }
   db = next
+  rev++
   save()
   emit()
 }
@@ -76,6 +119,9 @@ export function toast(text: string) {
   toastTimer = window.setTimeout(() => { toastText = ''; emit() }, 3800)
 }
 export const useToast = () => useSyncExternalStore(subscribe, () => toastText)
+export const currentToast = () => toastText
+
+if (notice) toast(notice)
 
 // Names for ids.
 export const nameOf = {
