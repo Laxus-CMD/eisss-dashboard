@@ -6,6 +6,10 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 ## Unreleased
 
+Nothing yet.
+
+## [0.3.0] - 2026-12-15
+
 ### Added
 
 - **Breaking:** Pages now follow view permissions. The menu, page tabs and search show only what your role can open. An old link to a page you cannot open shows a short note instead. Approvers still see the lists they act on. Some sample roles now see fewer pages: for example Executive- View sees projects, tasks and reports only. (35efb6e)
