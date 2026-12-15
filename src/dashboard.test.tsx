@@ -43,7 +43,7 @@ describe('each role gets its own dashboard', () => {
   it('full access sees the whole Overview and can switch to My work', async () => {
     await dashboardAs('System Administrator')
     expect(main().querySelector('h1')?.textContent).toBe('Overview')
-    expect(boxes()).toEqual(expect.arrayContaining(['Performance', 'Needs attention', 'Operations', 'Project health', 'Billing and collections', 'Upcoming', 'Territories']))
+    expect(boxes()).toEqual(expect.arrayContaining(['Performance', 'Needs attention', 'Pipeline by stage', 'Project health', 'Billing and collections', 'Upcoming', 'Territories']))
     const press = (name: string) => act(async () => [...main().querySelectorAll('button')].find((b) => b.textContent === name)!.click())
     await press('My work')
     expect(main().querySelector('h1')?.textContent).toBe('My work')

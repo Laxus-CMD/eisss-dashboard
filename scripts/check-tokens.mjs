@@ -4,9 +4,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const RULES = [
-  [/\btext-\[\d+(px|rem)\]/, 'type size outside the five-step scale'],
-  [/\brounded-(?!mark|box|inset|full|none|t-|b-|l-|r-)[\w[\]-]+/, 'radius other than mark, box, inset or full'],
-  [/\bshadow(?!-raised|-none)(-\w+)?\b(?![-\w])/, 'shadow other than shadow-raised'],
+  [/\btext-\[\d+(px|rem)\]/, 'type size outside the six-step scale'],
+  [/\brounded-(?!mark|card|box|inset|full|none|t-|b-|l-|r-)[\w[\]-]+/, 'radius other than mark, card, box, inset or full'],
+  [/\bshadow(?!-raised|-rest|-none)(-\w+)?\b(?![-\w])/, 'shadow other than shadow-rest or shadow-raised'],
   [/\b-?(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|gap-x|gap-y|space-x|space-y)-(\d+\.5|\[[^\]]+\])/, 'spacing off the 4px scale'],
   [/\b(bg|text|border|ring|fill|stroke|from|to)-\[#[0-9a-f]+\]/i, 'raw color; use a token'],
   [/\b(bg-gradient|backdrop-blur|blur-|drop-shadow)/, 'gradient, blur or glow'],

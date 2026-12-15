@@ -15,11 +15,11 @@ export default {
     // These replace Tailwind's defaults, so a size, radius or shadow outside the tokens does not exist.
     fontSize: type.size as unknown as Record<string, [string, string]>,
     fontWeight: { normal: String(type.weight.regular), medium: String(type.weight.medium), semibold: String(type.weight.strong) },
-    borderRadius: { none: '0', mark: radius.mark, box: radius.box, inset: radius.inset, full: radius.round },
-    boxShadow: { none: 'none', raised: elevation.raised },
+    borderRadius: { none: '0', mark: radius.mark, card: radius.card, box: radius.box, inset: radius.inset, full: radius.round },
+    boxShadow: { none: 'none', rest: elevation.rest, raised: elevation.raised },
     extend: {
       colors: {
-        white: c('white'), paper: c('paper'), side: c('side'), card: c('card'), tray: c('tray'), f1: c('f1'), f2: c('f2'), f3: c('f3'), f4: c('f4'), ink: c('ink'), mute: c('mute'), line: c('line'), silver: c('silver'), field: c('field'),
+        white: c('white'), paper: c('paper'), side: c('side'), card: c('card'), sales: c('sales'), projects: c('projects'), buying: c('buying'), billing: c('billing'), ink: c('ink'), mute: c('mute'), line: c('line'), silver: c('silver'), field: c('field'),
         accent: { DEFAULT: c('accent'), soft: c('accent-soft'), bright: c('accent-bright'), bg: c('accent-bg') },
         late: { DEFAULT: c('late'), bg: c('late-bg') },
         soon: { DEFAULT: c('soon'), bg: c('soon-bg'), mark: c('soon-mark') },

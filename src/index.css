@@ -17,12 +17,10 @@
 }
 
 @layer components {
-  .surface { @apply min-w-0 rounded-box border border-line bg-card p-4 sm:p-6; }
-  /* A section: a grey tray with its label, holding one or more white cards. */
-  .tray { @apply flex min-w-0 flex-col rounded-box bg-tray p-1; }
-  .tray-head { @apply flex min-h-10 items-center gap-2 px-3 text-sm font-medium text-mute; }
-  .tray-body { @apply min-w-0 flex-1 rounded-inset bg-card p-4; }
-  .card-title { @apply text-base font-semibold tracking-tight; }
+  .surface { @apply min-w-0 rounded-card border border-line/70 bg-card p-5 shadow-rest sm:p-6; }
+  .card-title { @apply text-base font-medium tracking-tight; }
+  /* A figure that is read before its label. */
+  .figure { @apply text-2xl font-medium tracking-tight; font-variant-numeric: tabular-nums; }
   .num { font-variant-numeric: tabular-nums; }
 
   /* One control height: 44px for touch, 36px with a mouse. */
@@ -36,8 +34,10 @@
   .btn-main { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box bg-ink px-4 font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-45; }
   .btn-danger { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box border border-late/40 bg-card px-4 font-medium text-late transition hover:bg-late-bg disabled:pointer-events-none disabled:opacity-45; }
   .label { @apply mb-1 block text-sm font-medium; }
-  .th { @apply whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-mute; }
-  .td { @apply px-3 py-3 align-top; }
+  .th { @apply whitespace-nowrap px-4 py-3 text-left text-xs font-medium text-mute; }
+  /* A quiet band, so the column names sit apart from the rows. */
+  .table-head th { @apply bg-side first:rounded-l-inset last:rounded-r-inset; }
+  .td { @apply px-4 py-4 align-middle; }
 
   /* Focus on the map is drawn on the shape itself. */
   .map-link:focus-visible, .map-site:focus-visible { outline: none; }
@@ -58,9 +58,9 @@ dialog.modal { @apply w-[calc(100%-24px)] max-w-md rounded-box bg-card p-0 text-
 dialog.modal[open] { @apply animate-rise; }
 
 /* Inside a panel, sections are not boxes inside a box: a rule and space divide them. Figures sit on a quiet fill. */
-dialog.sheet .panel-section { @apply rounded-none border-0 border-t border-line bg-transparent px-0 pb-0 pt-6; }
+dialog.sheet .panel-section { @apply rounded-none border-0 border-t border-line bg-transparent shadow-none px-0 pb-0 pt-6; }
 dialog.sheet .panel-section:first-child { @apply border-t-0 pt-0; }
-dialog.sheet .tile { @apply border-0 bg-paper; }
+dialog.sheet .tile { @apply rounded-box border-0 bg-paper shadow-none; }
 
 /* Search and actions, near the top so results have room. */
 dialog.palette { @apply mx-auto mt-16 sm:mt-24 w-[calc(100%-24px)] max-w-xl overflow-hidden rounded-box border border-line bg-card p-0 text-ink shadow-raised; }

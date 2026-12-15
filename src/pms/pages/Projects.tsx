@@ -1,20 +1,23 @@
-import { Download, Eye, Pencil, Search, Trash2, X } from 'lucide-react'
+import { CalendarClock, Download, Eye, LayoutList, LoaderCircle, Pencil, Receipt, Trash2, TriangleAlert, UserRound, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '../../lib'
 import { go, useRoute } from '../../nav'
 import Menu, { type MenuItem } from '../../components/Menu'
-import { Avatar, BudgetBar, HealthTag, PhaseStrip, PlanBar, shortDay } from '../../components/project/Signals'
+import { Avatar, BudgetBar, HealthTag, PhaseSteps, PlanBar, shortDay } from '../../components/project/Signals'
 import { projectFacts } from '../health'
-import { addDays, type Project } from '../model'
+import { addDays, CLASSIFICATIONS, type Project } from '../model'
 import { today } from '../clock'
 import { actualsByLine, downloadCsv, peso, shortPeso, projectBudget, projectChildren } from '../rules'
 import { commit, nameOf, toast, useSession } from '../store'
-import { Ask, NewButton, PageHead, Sheet, useDeepLink } from '../ui'
+import { Ask, NewButton, PageHead, SearchBox, Select, Sheet, Status, Toolbar, useDeepLink } from '../ui'
 import { Wizard, type Mode } from './projects/Wizard'
 import { Summary } from './projects/Summary'
 
 type View = 'mine' | 'active' | 'risk' | 'billing' | 'planned' | 'all'
-const VIEWS: { id: View; label: string }[] = [{ id: 'mine', label: 'My projects' }, { id: 'active', label: 'In progress' }, { id: 'risk', label: 'At risk' }, { id: 'billing', label: 'Billing due' }, { id: 'planned', label: 'Planned' }, { id: 'all', label: 'All' }]
+const VIEWS: { id: View; label: string; icon: LucideIcon }[] = [
+  { id: 'mine', label: 'My projects', icon: UserRound }, { id: 'active', label: 'In progress', icon: LoaderCircle }, { id: 'risk', label: 'At risk', icon: TriangleAlert },
+  { id: 'billing', label: 'Billing due', icon: Receipt }, { id: 'planned', label: 'Planned', icon: CalendarClock }, { id: 'all', label: 'All', icon: LayoutList },
+]
 const STATUS_ORDER = { 'In Progress': 0, Planned: 1, Completed: 2 }
 const RISK_ORDER = { Critical: 0, 'At risk': 1, Healthy: 2 }
 
@@ -30,8 +33,8 @@ function useWide(query = '(min-width: 1280px)') {
 }
 
 /**
- * Projects: saved views instead of filter menus, one line per project, and a detail pane beside the list.
- * Click a row (or arrow up and down) to read a project without leaving the list. Edit and Delete live in the pane's menu.
+ * Projects: saved views, one line per work order with its phases as steps, and a detail pane beside the list.
+ * Click a row (or arrow up and down) to read a project without leaving the list. Edit and Delete live in the menu on each row.
  */
 export default function Projects() {
   const { db, can, employee } = useSession()
@@ -40,6 +43,8 @@ export default function Projects() {
   const view = VIEWS.find((v) => v.id === params.get('view'))?.id ?? (employee?.isProjectManager ? 'mine' : 'all')
   const setView = (v: View) => go(path.join('/'), { view: v }, true)
   const [q, setQ] = useState('')
+  const [kind, setKind] = useState<Project['classification'] | ''>('')
+  const [lead, setLead] = useState('')
   const [sel, setSel] = useState<string | null>(null)
   const [open, setOpen] = useState<{ mode: Mode; id?: string } | null>(null)
   const [del, setDel] = useState<Project | null>(null)
@@ -60,8 +65,9 @@ export default function Projects() {
     all: () => true,
   }
   const needle = q.trim().toLowerCase()
-  const rows = live.filter(test[view]).filter((p) => !needle || `${p.woNumber} ${p.name} ${p.classification} ${p.status} ${nameOf.customer(db, p.customerId)} ${nameOf.emp(db, p.managerId)} ${nameOf.emp(db, p.proponentId)}`.toLowerCase().includes(needle))
+  const rows = live.filter(test[view]).filter((p) => (!kind || p.classification === kind) && (!lead || p.managerId === lead)).filter((p) => !needle || `${p.woNumber} ${p.name} ${p.classification} ${p.status} ${nameOf.customer(db, p.customerId)} ${nameOf.emp(db, p.managerId)} ${nameOf.emp(db, p.proponentId)}`.toLowerCase().includes(needle))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || RISK_ORDER[f(a).state ?? 'Healthy'] - RISK_ORDER[f(b).state ?? 'Healthy'] || b.woDate.localeCompare(a.woDate))
+  const managers = [...new Set(live.map((p) => p.managerId))].map((id) => ({ value: id, label: nameOf.emp(db, id) })).sort((a, b) => a.label.localeCompare(b.label))
   const chosen = sel ? live.find((p) => p.id === sel) : undefined
   const pane = !!chosen && wide
 
@@ -83,8 +89,9 @@ export default function Projects() {
 
   const children = del ? projectChildren(db, del.id) : null
   const blockers = children ? Object.entries(children).filter(([, n]) => n > 0) : []
-  const cols = pane ? 'md:grid-cols-[minmax(0,1fr)_120px_104px_80px]' : 'md:grid-cols-[minmax(0,1fr)_120px_104px_80px] xl:grid-cols-[minmax(0,1fr)_80px_120px_104px_136px_32px_80px]'
-  const wideOnly = pane ? 'hidden' : 'max-xl:hidden'
+  const cols = cn('grid grid-cols-[minmax(0,1fr)_104px] items-center gap-x-6 gap-y-4 px-4 max-sm:gap-x-3',
+    pane ? 'md:grid-cols-[minmax(0,1fr)_180px_104px]' : 'md:grid-cols-[minmax(0,1fr)_180px_104px] xl:grid-cols-[minmax(0,1fr)_196px_104px_152px_128px] 2xl:grid-cols-[minmax(0,1fr)_196px_136px_104px_152px_128px_32px]')
+  const wideOnly = pane ? 'hidden' : 'max-xl:hidden', widest = pane ? 'hidden' : 'max-2xl:hidden'
   return (
     <div>
       <PageHead title="Projects" count={`${live.length} projects`}>
@@ -92,57 +99,58 @@ export default function Projects() {
         <NewButton onClick={() => setOpen({ mode: 'create' })} disabled={!can('projects.create')} why="Needs the projects.create permission">New project</NewButton>
       </PageHead>
 
-      <div className="no-print mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line">
-        <div role="tablist" aria-label="Views" className="-mb-px flex gap-1 overflow-x-auto">
-          {VIEWS.map((v) => {
-            const n = live.filter(test[v.id]).length
-            return (
-              <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)}
-                className={cn('ctl whitespace-nowrap border-b-2 px-3 font-medium transition-colors', view === v.id ? 'border-ink text-ink' : 'border-transparent text-mute hover:text-ink')}>
-                {v.label}<span className="num ml-2 text-xs opacity-70">{n}</span>
-              </button>
-            )
-          })}
-        </div>
-        <label className="relative mb-2 w-full sm:w-64">
-          <span className="sr-only">Search projects</span>
-          <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-          <input type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')}
-            className="ctl w-full rounded-box border border-transparent bg-transparent pl-9 pr-3 transition-colors placeholder:text-mute hover:border-line focus:border-field focus:bg-card max-md:text-base" />
-        </label>
+      <div role="tablist" aria-label="Views" className="no-print mb-5 flex gap-2 overflow-x-auto border-b border-line">
+        {VIEWS.map((v) => {
+          const on = view === v.id
+          return (
+            <button key={v.id} type="button" role="tab" aria-selected={on} onClick={() => setView(v.id)}
+              className={cn('ctl -mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 pb-2 font-medium transition-colors', on ? 'border-ink text-ink' : 'border-transparent text-mute hover:text-ink')}>
+              <v.icon size={16} strokeWidth={1.75} aria-hidden />{v.label}<span className="num rounded-full bg-line/70 px-2 text-xs">{live.filter(test[v.id]).length}</span>
+            </button>
+          )
+        })}
       </div>
+      <Toolbar>
+        <SearchBox value={q} onChange={setQ} label="Search projects" />
+        <Select label="Class" value={kind} onChange={setKind} options={CLASSIFICATIONS} all="All classes" className="w-40 max-sm:w-auto max-sm:flex-1" />
+        <Select label="Manager" value={lead} onChange={setLead} options={managers} all="All managers" className="w-48 max-sm:w-auto max-sm:flex-1" />
+      </Toolbar>
 
-      <div className="flex items-start gap-6">
-        <section aria-label="Projects" className="min-w-0 flex-1 overflow-hidden rounded-box border border-line bg-card">
-          <div aria-hidden className={cn('grid grid-cols-[minmax(0,1fr)_80px] gap-4 border-b border-line px-4 py-2 text-xs text-mute', cols)}>
-            <span>Project</span><span className={wideOnly}>Phases</span><span className="max-md:hidden">Done vs plan</span><span className="max-md:hidden">Budget used</span><span className={wideOnly}>Next milestone</span><span className={wideOnly} /><span>Health</span>
+      <div className="flex items-start gap-5">
+        <section aria-label="Projects" className="surface flex-1 !p-3">
+          <div aria-hidden className={cn(cols, 'rounded-inset bg-side py-3 text-xs sm:pr-16 font-medium text-mute')}>
+            <span>Work order</span><span className="max-md:hidden">Phases</span><span className={widest}>Done vs plan</span><span>Status</span><span className={wideOnly}>Next billing</span><span className={wideOnly}>Budget used</span><span className={widest} />
           </div>
           {rows.length === 0 ? (
-            <p className="px-4 py-16 text-center text-mute">{needle ? 'No project matches that search.' : view === 'mine' ? 'You have no open projects.' : 'Nothing here right now.'}</p>
+            <p className="px-4 py-16 text-center text-mute">{needle || kind || lead ? 'No project matches.' : view === 'mine' ? 'You have no open projects.' : 'Nothing here right now.'}</p>
           ) : (
             // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys move between the buttons inside
-            <ul ref={list} onKeyDown={move}>
+            <ul ref={list} onKeyDown={move} className="divide-y divide-line">
               {rows.map((p) => {
                 const x = f(p)
                 const active = p.id === sel
                 return (
-                  <li key={p.id} className="border-b border-line last:border-0">
-                    <button type="button" data-id={p.id} aria-pressed={active} onClick={() => setSel(active && pane ? null : p.id)}
-                      className={cn('grid w-full grid-cols-[minmax(0,1fr)_80px] items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-paper focus-visible:-outline-offset-2', cols, active && 'bg-paper')}>
+                  <li key={p.id} className={cn('relative flex items-center transition-colors hover:bg-paper', active && 'bg-paper')}>
+                    <button type="button" data-id={p.id} aria-pressed={active} onClick={() => setSel(active && pane ? null : p.id)} className={cn(cols, 'min-w-0 flex-1 rounded-inset py-4 text-left')}>
                       <span className="min-w-0">
-                        <span className={cn('block truncate', active ? 'font-semibold' : 'font-medium')}>{p.name}</span>
+                        <span className="block truncate font-medium">{p.name}</span>
                         <span className="num block truncate text-xs text-mute">{p.woNumber} · {nameOf.customer(db, p.customerId)}</span>
                       </span>
-                      <PhaseStrip phases={p.phases} className={wideOnly} />
-                      {p.status === 'In Progress' ? <PlanBar f={x} className="max-md:hidden" />
-                        : <StartNote p={p} />}
-                      {p.status === 'Planned' ? <span className="num text-right text-sm text-mute max-md:hidden" title={peso(x.budget)}>{shortPeso(x.budget)}</span> : <BudgetBar f={x} className="max-md:hidden" />}
-                      <span className={cn('min-w-0 text-sm', wideOnly)}>
-                        {x.next ? <><span className="num block">{shortDay(x.next.due)}</span><span className="block truncate text-xs text-mute">{x.next.name}</span></> : <span className="text-mute">—</span>}
-                      </span>
-                      <Avatar name={nameOf.emp(db, p.managerId)} className={wideOnly} />
+                      <PhaseSteps phases={p.phases} className="max-md:order-last max-md:col-span-2" />
+                      {p.status === 'In Progress' ? <PlanBar f={x} className={widest} /> : <span className={widest}><StartNote p={p} /></span>}
                       <HealthTag p={p} f={x} />
+                      <span className={cn('min-w-0', wideOnly)}>
+                        {x.next ? (
+                          <>
+                            <span className="num flex items-center gap-2">{shortDay(x.next.due)}{x.next.due < today() && <Status s="Late" />}</span>
+                            <span className="block truncate text-xs text-mute">{x.next.name}</span>
+                          </>
+                        ) : <span className="text-mute">None open</span>}
+                      </span>
+                      {p.status === 'Planned' ? <span className={cn('num text-mute', wideOnly)} title={peso(x.budget)}>{shortPeso(x.budget)}</span> : <BudgetBar f={x} className={wideOnly} />}
+                      <Avatar name={nameOf.emp(db, p.managerId)} className={widest} />
                     </button>
+                    <Menu items={actions(p)} label={`Actions for ${p.name}`} className="mr-3 shrink-0 max-sm:hidden" />
                   </li>
                 )
               })}
@@ -151,8 +159,8 @@ export default function Projects() {
         </section>
 
         {pane && chosen && (
-          <aside aria-label={chosen.name} className="sticky top-8 max-h-[calc(100dvh-4rem)] w-96 shrink-0 overflow-y-auto rounded-box border border-line bg-card">
-            <div className="flex items-start gap-2 border-b border-line p-5">
+          <aside aria-label={chosen.name} className="sticky top-8 max-h-[calc(100dvh-4rem)] w-96 shrink-0 overflow-y-auto rounded-card border border-line/70 bg-card shadow-rest">
+            <div className="flex items-start gap-2 p-6 pb-0">
               <div className="min-w-0 flex-1">
                 <p className="num text-xs text-mute">{chosen.woNumber} · {chosen.classification}</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">{chosen.name}</h2>
@@ -161,7 +169,7 @@ export default function Projects() {
               <Menu items={actions(chosen)} />
               <button type="button" aria-label="Close" title="Close" onClick={() => setSel(null)} className="ctl grid aspect-square place-items-center rounded-box text-mute transition-colors hover:bg-paper hover:text-ink"><X size={18} aria-hidden /></button>
             </div>
-            <div className="p-5"><Summary p={chosen} f={f(chosen)} /></div>
+            <div className="p-6"><Summary p={chosen} f={f(chosen)} /></div>
           </aside>
         )}
       </div>
@@ -198,8 +206,8 @@ export default function Projects() {
 /** Where a project that is not under way stands: when it starts, or when it closed. A start date already passed is flagged. */
 function StartNote({ p }: { p: Project }) {
   const start = p.phases[0]?.plannedStart
-  if (p.status === 'Completed') return <span className="num truncate text-sm text-mute max-md:hidden">Closed {p.closedOn ? shortDay(p.closedOn) : ''}</span>
-  if (!start) return <span className="truncate text-sm text-mute max-md:hidden">Not scheduled</span>
-  return start < today() ? <span className="num truncate text-sm text-soon max-md:hidden" title="Planned to start already">Late start · {shortDay(start)}</span> : <span className="num truncate text-sm text-mute max-md:hidden">Starts {shortDay(start)}</span>
+  if (p.status === 'Completed') return <span className="num truncate text-sm text-mute">Closed {p.closedOn ? shortDay(p.closedOn) : ''}</span>
+  if (!start) return <span className="truncate text-sm text-mute">Not scheduled</span>
+  return start < today() ? <span className="num truncate text-sm text-soon" title="Planned to start already">Late start · {shortDay(start)}</span> : <span className="num truncate text-sm text-mute">Starts {shortDay(start)}</span>
 }
 

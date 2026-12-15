@@ -1,4 +1,4 @@
-import { Plus, Receipt, Trash2 } from 'lucide-react'
+import { HandCoins, Plus, Receipt, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { type LiqLine, type LiqStatus, type Liquidation } from '../model'
 import { today } from '../clock'
@@ -39,8 +39,8 @@ export function CashAdvances() {
         <NewButton onClick={() => setCreate(true)} disabled={!can('liquidation.create')} why="Needs the liquidation.create permission">New liquidation</NewButton>
       </PageHead>
       <Tiles>
-        <Tile label="To return" value={peso(sum(totals, (x) => x.t.balance))} />
-        <Tile label="To reimburse" value={peso(sum(totals, (x) => x.t.reimburse))} tone={totals.some((x) => x.t.reimburse) ? 'late' : undefined} />
+        <Tile icon={Undo2} hue="billing" label="To return" value={peso(sum(totals, (x) => x.t.balance))} />
+        <Tile icon={HandCoins} hue="billing" label="To reimburse" value={peso(sum(totals, (x) => x.t.reimburse))} tone={totals.some((x) => x.t.reimburse) ? 'late' : undefined} />
       </Tiles>
       <Toolbar><SearchBox value={q} onChange={setQ} label="Search liquidations" /></Toolbar>
       <Table label="Liquidations" rows={rows} cols={cols} rowKey={(l) => l.id} onOpen={(l) => setOpen(l.id)} />

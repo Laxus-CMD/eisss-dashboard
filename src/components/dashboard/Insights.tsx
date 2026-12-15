@@ -1,5 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { CalendarClock, TriangleAlert, Users, Wallet } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { cn } from '../../lib'
+import { Card } from '../Card'
 import { href } from '../../nav'
 import { peso, shortPeso } from '../../pms/rules'
 import { HEALTH_STATES, useMetrics, type HealthState, type Person } from './metrics'
@@ -11,17 +13,6 @@ const STATE_RGB: Record<HealthState, string> = { Healthy: 'var(--good-mark)', 'A
 const PENDING: CSSProperties = { backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--mute) / 0.7) 0 2px, transparent 2px 5px)' }
 const pct = (n: number) => `${Math.round(n * 100)}%`
 
-export function Frame({ title, note, link, children, className }: { title: string; note?: ReactNode; link?: { to: string; label: string }; children: ReactNode; className?: string }) {
-  return (
-    <section aria-label={title} className={cn('surface flex flex-col', className)}>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0"><h2 className="card-title">{title}</h2>{note && <p className="text-xs text-mute">{note}</p>}</div>
-        {link && <a href={link.to} className="shrink-0 text-sm text-mute hover:text-ink">{link.label}</a>}
-      </div>
-      {children}
-    </section>
-  )
-}
 
 // ---------- Risk: priority against health ----------
 
@@ -29,7 +20,7 @@ export function RiskMatrix() {
   const m = useMetrics()
   const max = Math.max(1, ...m.matrix.flatMap((r) => r.cells.map((c) => c.length)))
   return (
-    <Frame title="Risk by priority" note="Projects in progress, by priority and health" link={{ to: href('Add/Edit Projects'), label: 'Projects' }}>
+    <Card title="Risk by priority" icon={TriangleAlert} hue="projects" link={{ to: href('Add/Edit Projects'), text: 'Projects' }}>
       <table className="my-auto w-full table-fixed text-center">
         <caption className="sr-only">Projects in progress by priority and health</caption>
         <thead><tr><th scope="col" className="w-20" /><>{HEALTH_STATES.map((s) => <th key={s} scope="col" className="pb-2 text-xs font-medium text-mute">{s}</th>)}</><th scope="col" className="w-12 pb-2 text-xs font-medium text-mute">All</th></tr></thead>
@@ -54,7 +45,7 @@ export function RiskMatrix() {
           ))}
         </tbody>
       </table>
-    </Frame>
+    </Card>
   )
 }
 
@@ -81,8 +72,8 @@ export function ScheduleStrip() {
   const ticks = Array.from({ length: (hi - lo) / 25 + 1 }, (_, i) => lo + i * 25)
   const tall = Math.min(ROWS, Math.max(...[...stacks.values()], 1))
   return (
-    <Frame title="Schedule variance" note="Phases done against phases planned by today, per project" link={{ to: href('Gantt'), label: 'Timeline' }}>
-      <p className="flex items-baseline gap-2"><span className={cn('num text-2xl font-semibold tracking-tight', sv < 0 ? 'text-late' : 'text-good')}>{sv > 0 ? '+' : ''}{sv} pts</span><span className="text-sm text-mute">{sv < 0 ? 'behind plan' : 'ahead of plan'}, all projects in progress</span></p>
+    <Card title="Schedule variance" icon={CalendarClock} hue="projects" link={{ to: href('Gantt'), text: 'Timeline' }}>
+      <p className="flex items-baseline gap-2"><span className={cn('figure', sv < 0 ? 'text-late' : 'text-good')}>{sv > 0 ? '+' : ''}{sv} pts</span><span className="text-sm text-mute">{sv < 0 ? 'behind plan' : 'ahead of plan'}, all projects in progress</span></p>
       <div className="relative mt-auto pt-6" style={{ height: 44 + tall * STEP }} role="img" aria-label={dots.map((d) => `${d.r.p.name} ${d.d} points`).join(', ')}>
         <span aria-hidden className="absolute bottom-0 top-5 w-px bg-ink" style={{ left: `${x(0)}%` }} />
         <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-xs font-medium" style={{ left: `${x(0)}%` }}>On plan</span>
@@ -95,7 +86,7 @@ export function ScheduleStrip() {
         {ticks.map((t) => <span key={t} className="num absolute -translate-x-1/2" style={{ left: `${x(t)}%` }}>{t > 0 ? '+' : ''}{t}</span>)}
       </div>
       <p className="mt-auto flex justify-between pt-4 text-xs text-mute"><span>← Behind</span><span><b className="num font-semibold text-ink">{m.overdue}</b> past a planned end</span><span>Ahead →</span></p>
-    </Frame>
+    </Card>
   )
 }
 
@@ -108,7 +99,7 @@ export function BudgetBurn() {
   const pending = m.burn.reduce((s, b) => s + b.pending, 0)
   const left = total - spent - pending
   return (
-    <Frame title="Budget burn" note="Budget against spend, by budget category, all projects" link={{ to: href('Variance Reports'), label: 'Variance' }}>
+    <Card title="Budget burn" icon={Wallet} hue="projects" link={{ to: href('Variance Reports'), text: 'Variance' }}>
       <div className="grid gap-6">
         {m.burn.map((b) => {
           const s = b.budget ? b.spent / b.budget : 0, w = b.budget ? b.pending / b.budget : 0
@@ -116,7 +107,7 @@ export function BudgetBurn() {
             <div key={b.key}>
               <p className="flex items-baseline justify-between gap-2 text-sm"><span className="font-semibold">{b.key}</span><span className="num text-mute"><b className="font-semibold text-ink">{shortPeso(b.spent)}</b> of {shortPeso(b.budget)}</span></p>
               <span className="mt-2 flex h-3 overflow-hidden rounded-full bg-side" role="img" aria-label={`${b.key}: ${pct(s)} spent, ${pct(w)} waiting`}>
-                <span className={cn('h-full', s > 1 ? 'bg-late' : 'bg-ink')} style={{ width: pct(Math.min(1, s)) }} /><span className="h-full" style={{ ...PENDING, width: pct(Math.min(1 - Math.min(1, s), w)) }} />
+                <span className={cn('h-full', s > 1 ? 'bg-late' : 'bg-projects')} style={{ width: pct(Math.min(1, s)) }} /><span className="h-full" style={{ ...PENDING, width: pct(Math.min(1 - Math.min(1, s), w)) }} />
               </span>
               <p className="num mt-1 text-xs text-mute">{pct(s)} spent{w > 0 ? ` · ${pct(w)} waiting` : ''}</p>
             </div>
@@ -129,7 +120,7 @@ export function BudgetBurn() {
         <dt className="text-mute">Waiting approval</dt><dd className="num text-right font-medium">{peso(pending)}</dd>
         <dt className="text-mute">Left to spend</dt><dd className={cn('num text-right font-semibold', left < 0 ? 'text-late' : 'text-good')}>{peso(left)}</dd>
       </dl>
-    </Frame>
+    </Card>
   )
 }
 
@@ -147,7 +138,7 @@ function PersonRow({ person, max }: { person: Person; max: number }) {
       {/* One block per project: filled is in progress, outlined is planned. A dot marks its health. */}
       <span className="flex min-w-0 flex-1 flex-wrap gap-1" role="img" aria-label={`${person.active} projects in progress, ${person.planned} planned`}>
         {person.projects.map((p) => (
-          <span key={p.id} title={`${p.wo} · ${p.name}${p.state ? `: ${p.state}` : ' (planned)'}`} className={cn('relative h-6 rounded-mark', p.status === 'Planned' ? 'border-2 border-silver' : 'bg-ink')} style={{ width: `max(12px, calc((100% - ${(max - 1) * 4}px) / ${max}))` }}>
+          <span key={p.id} title={`${p.wo} · ${p.name}${p.state ? `: ${p.state}` : ' (planned)'}`} className={cn('relative h-6 rounded-mark', p.status === 'Planned' ? 'border-2 border-silver' : 'bg-projects')} style={{ width: `max(12px, calc((100% - ${(max - 1) * 4}px) / ${max}))` }}>
             {p.state && p.state !== 'Healthy' && <span aria-hidden className={cn('absolute -right-1 -top-1 size-2 rounded-full ring-2 ring-card', STATE_FILL[p.state])} />}
           </span>
         ))}
@@ -166,18 +157,17 @@ export function Workload({ kind }: { kind: 'managers' | 'leads' }) {
   const max = Math.max(4, ...list.map((p) => p.projects.length))
   const shown = list.slice(0, 6)
   return (
-    <Frame
-      title={kind === 'managers' ? 'Manager workload' : 'Project lead workload'}
-      note={kind === 'managers' ? 'Open projects each manager runs, and their own open tasks' : 'Open projects each lead is proponent for, and their own open tasks'}
-      link={{ to: href('Kanban'), label: 'Board' }}
+    <Card
+      title={kind === 'managers' ? 'Manager workload' : 'Project lead workload'} icon={Users} hue="projects"
+      link={{ to: href('Kanban'), text: 'Board' }}
     >
       <ul className="-my-3 divide-y divide-line">{shown.map((p) => <PersonRow key={p.id} person={p} max={max} />)}</ul>
       <p className="mt-auto flex flex-wrap items-center gap-4 pt-4 text-xs text-mute">
-        <span className="flex items-center gap-2"><span aria-hidden className="h-3 w-3 rounded-mark bg-ink" />In progress</span>
+        <span className="flex items-center gap-2"><span aria-hidden className="h-3 w-3 rounded-mark bg-projects" />In progress</span>
         <span className="flex items-center gap-2"><span aria-hidden className="h-3 w-3 rounded-mark border-2 border-silver" />Planned</span>
         <span className="flex items-center gap-2"><span aria-hidden className="size-2 rounded-full bg-soon-mark" /><span aria-hidden className="size-2 rounded-full bg-late" />At risk or critical</span>
         {list.length > shown.length && <span className="ml-auto">{list.length - shown.length} more</span>}
       </p>
-    </Frame>
+    </Card>
   )
 }

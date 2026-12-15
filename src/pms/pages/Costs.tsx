@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, ChartColumn, Check, CreditCard, Plus, Trash2, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, PAYMENT_METHODS, type CostEntry, type CostLine, type PaymentMethod } from '../model'
@@ -7,6 +7,8 @@ import { actualsByLine, downloadCsv, entryGross, nextNumber, peso, shortPeso, su
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Toolbar, type Col, useDeepLink, IconBtn } from '../ui'
 import { axis, ChartTip, GRID } from './chartkit'
+import { Card, HUE } from '../../components/Card'
+import { Rows } from '../../components/Meter'
 import Picker from '../../components/Picker'
 
 const MIN_NOTE = 20
@@ -37,7 +39,6 @@ export function CostEntries() {
     return [...m].map(([k, v]) => ({ k, label: new Date(`${k}-01T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', timeZone: 'UTC' }), v }))
   }, [approved])
   const methods = PAYMENT_METHODS.map((m) => ({ m, n: sum(approved.flatMap((e) => e.lines).filter((l) => l.method === m), (l) => l.gross) }))
-  const methodMax = Math.max(...methods.map((x) => x.n), 1)
 
   const cols: Col<CostEntry>[] = [
     { key: 'no', label: 'Entry', render: (e) => <span className="num whitespace-nowrap">{e.number}</span>, sort: (e) => e.number },
@@ -55,10 +56,8 @@ export function CostEntries() {
         <CsvButton onClick={() => downloadCsv('cost-entries.csv', ['Entry', 'Submitted', 'WO#', 'Project', 'Budget line', 'Submitted by', 'Gross', 'Status'], rows.map((e) => [e.number, e.submittedAt, nameOf.wo(db, e.projectId), nameOf.project(db, e.projectId), budgetLabel(db, e.budgetId), nameOf.user(db, e.submittedBy), entryGross(e), e.status]))} />
         <NewButton onClick={() => setCreate(true)} disabled={!can('manage.expenses')} why="Needs the manage.expenses permission">New cost entry</NewButton>
       </PageHead>
-      <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <section aria-label="Approved spend by month" className="surface">
-          <h2 className="card-title">Approved spend by month</h2>
-          <p className="text-xs text-mute">By the date each entry was submitted</p>
+      <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Card title="Approved spend by month" icon={ChartColumn} hue="projects">
           <div className="mt-2 h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthly} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
@@ -66,23 +65,14 @@ export function CostEntries() {
                 <XAxis dataKey="label" {...axis} />
                 <YAxis {...axis} width={56} tickFormatter={shortPeso} />
                 <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload }) => active && payload?.[0] ? <ChartTip title={String(payload[0].payload.label)} rows={[['Approved', peso(Number(payload[0].value))]]} /> : null} />
-                <Bar dataKey="v" fill="rgb(var(--ink))" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+                <Bar dataKey="v" fill={HUE.projects} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </section>
-        <section aria-label="Payment method" className="surface">
-          <h2 className="card-title">How it was paid</h2>
-          <p className="mb-3 text-xs text-mute">Approved line amounts</p>
-          <ul className="grid gap-3">
-            {methods.map(({ m, n }) => (
-              <li key={m}>
-                <div className="flex justify-between text-sm"><span>{m}</span><span className="num font-medium">{shortPeso(n)}</span></div>
-                <div className="mt-1 h-2 rounded-full bg-side"><div className="h-full rounded-full bg-ink" style={{ width: `${(n / methodMax) * 100}%` }} /></div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        </Card>
+        <Card title="How it was paid" icon={CreditCard} hue="projects">
+          <Rows rows={methods.map(({ m, n }) => ({ name: m, value: n, text: shortPeso(n), color: HUE.projects }))} />
+        </Card>
       </div>
       <Toolbar>
         <SearchBox value={q} onChange={setQ} label="Search entries, payees, references" />

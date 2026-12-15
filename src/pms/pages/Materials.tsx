@@ -1,10 +1,12 @@
-import { Check, Plus, Trash2 } from 'lucide-react'
+import { Boxes, Check, Hourglass, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { type MaterialItem, type MaterialRequest } from '../model'
 import { today } from '../clock'
 import { nextNumber, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink, IconBtn } from '../ui'
+import { Card, HUE } from '../../components/Card'
+import { Meter } from '../../components/Meter'
 import Picker from '../../components/Picker'
 
 const usedOf = (db: ReturnType<typeof useSession>['db'], requestId: string, itemId: string) => sum(db.usages.filter((u) => u.requestId === requestId && u.itemId === itemId), (u) => u.qty)
@@ -33,7 +35,7 @@ export function MaterialRequests() {
         <NewButton onClick={() => setCreate(true)} disabled={!can('material_requests.create')} why="Needs the material_requests.create permission">New request</NewButton>
       </PageHead>
       <Tiles>
-        <Tile label="Waiting for approval" value={String(db.materials.filter((m) => m.status === 'Pending').length)} tone={db.materials.some((m) => m.status === 'Pending') ? 'soon' : undefined} />
+        <Tile icon={Hourglass} hue="projects" label="Waiting for approval" value={String(db.materials.filter((m) => m.status === 'Pending').length)} tone={db.materials.some((m) => m.status === 'Pending') ? 'soon' : undefined} />
       </Tiles>
       <Toolbar><SearchBox value={q} onChange={setQ} label="Search requests" /></Toolbar>
       <Table label="Material requests" rows={rows} cols={cols} rowKey={(m) => m.id} onOpen={(m) => setOpen(m.id)} />
@@ -140,20 +142,18 @@ export function MaterialUsages() {
       <PageHead title="Project Material Usages" count={`${db.usages.length} usage logs`}>
         <NewButton onClick={() => setLog(true)} disabled={!can('material_requests.create') && !can('material_requests.edit')} why="Needs material request permissions">Log usage</NewButton>
       </PageHead>
-      <section aria-label="Approved stock left" className="surface mb-4">
-        <h2 className="card-title">Approved and not yet used</h2>
-        <p className="mb-3 text-xs text-mute">Usage can only be logged against what was approved and issued.</p>
+      <Card title="Approved and not yet used" note="Usage can only be logged against what was approved and issued." icon={Boxes} hue="projects" className="mb-6">
         {open.length === 0 ? <p className="text-mute">Everything approved has been used.</p> : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {open.map(({ m, i, left }) => (
               <li key={i.id}>
                 <div className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate">{nameOf.item(db, i.itemId)} <span className="num text-mute">· {m.number}</span></span><span className="num shrink-0 font-medium">{left} of {usable(i)} left</span></div>
-                <div className="mt-1 h-2 rounded-full bg-side"><div className="h-full rounded-full bg-ink" style={{ width: `${((usable(i) - left) / Math.max(1, usable(i))) * 100}%` }} /></div>
+                <div className="mt-2"><Meter value={(usable(i) - left) / Math.max(1, usable(i))} color={HUE.projects} label={`${usable(i) - left} of ${usable(i)} used`} /></div>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </Card>
       <Table label="Usage logs" rows={rows} rowKey={(u) => u.id} cols={[
         { key: 'date', label: 'Date', render: (u) => <span className="num">{day(u.at)}</span>, sort: (u) => u.at },
         { key: 'req', label: 'Request', render: (u) => <span className="num">{db.materials.find((m) => m.id === u.requestId)?.number}</span> },

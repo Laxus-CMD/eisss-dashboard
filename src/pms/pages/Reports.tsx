@@ -1,4 +1,4 @@
-import { Printer, X } from 'lucide-react'
+import { Building2, CalendarClock, ChartColumn, HandCoins, Layers, Printer, Receipt, Scale, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { cn } from '../../lib'
@@ -8,6 +8,8 @@ import { actualsByLine, budgetHealth, downloadCsv, durationDays, invoiceStatus, 
 import { nameOf, useSession } from '../store'
 import { CsvButton, day, Empty, PageHead, SearchBox, Select, Status, Table, Tile, Tiles, Toolbar } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
+import { Card, HUE } from '../../components/Card'
+import { Meter } from '../../components/Meter'
 import { PortfolioPanels, WorkloadPanels } from '../../components/dashboard/panels'
 
 const PrintButton = () => <button type="button" className="btn" onClick={() => window.print()}><Printer size={15} aria-hidden />Export PDF</button>
@@ -43,19 +45,17 @@ export function VarianceReports() {
         <PrintButton />
       </PageHead>
       <Tiles>
-        <Tile label="Approved spend" value={shortPeso(totalA)} note={`${totalB ? Math.round((totalA / totalB) * 100) : 0}% used`} />
-        <Tile label="Over budget" value={String(rows.filter((r) => r.health === 'Over Budget').length)} tone="late" note={`More than ${Math.round(-db.settings.overThreshold * 100)}% over`} />
-        <Tile label="Under budget" value={String(rows.filter((r) => r.health === 'Under Budget').length)} note={`More than ${Math.round(db.settings.underThreshold * 100)}% headroom`} />
+        <Tile icon={Wallet} hue="projects" label="Approved spend" value={shortPeso(totalA)} note={`${totalB ? Math.round((totalA / totalB) * 100) : 0}% used`} />
+        <Tile icon={TrendingUp} hue="projects" label="Over budget" value={String(rows.filter((r) => r.health === 'Over Budget').length)} tone="late" note={`More than ${Math.round(-db.settings.overThreshold * 100)}% over`} />
+        <Tile icon={TrendingDown} hue="projects" label="Under budget" value={String(rows.filter((r) => r.health === 'Under Budget').length)} note={`More than ${Math.round(db.settings.underThreshold * 100)}% headroom`} />
       </Tiles>
       <Toolbar>
         <SearchBox value={q} onChange={setQ} label="Search projects" />
         <Select label="Budget group" value={group} onChange={setGroup} options={BUDGET_GROUPS} all="All budget groups" />
         <Select label="Status" value={status} onChange={setStatus} options={['Planned', 'In Progress', 'Completed']} all="All statuses" />
       </Toolbar>
-      <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section aria-label="Variance by project" className="surface">
-          <h2 className="card-title">Headroom left, worst first</h2>
-          <p className="text-xs text-mute">Share of budget not yet spent. Below zero is over budget. Dashed lines mark the 5% over and 10% under limits.</p>
+      <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Card title="Headroom left, worst first" note="Budget not yet spent. Dashed lines mark the 5% over and 10% under limits." icon={Scale} hue="projects">
           {ranked.length === 0 ? <Empty>No projects match.</Empty> : (
             <div className="mt-2" style={{ height: Math.max(220, ranked.length * 30 + 40) }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -79,22 +79,17 @@ export function VarianceReports() {
             <span className="flex items-center gap-2"><span className="size-2.5 rounded-mark bg-good-mark" />On Track</span>
             <span className="flex items-center gap-2"><span className="size-2.5 rounded-mark bg-info" />Under Budget</span>
           </p>
-        </section>
-        <section aria-label="By budget group" className="surface">
-          <h2 className="card-title">By budget group</h2>
-          <p className="mb-3 text-xs text-mute">Bar is spend. The mark is the budget.</p>
-          <ul className="grid gap-4">
+        </Card>
+        <Card title="By budget group" note="Bar is spend. The mark is the budget." icon={Layers} hue="projects">
+          <ul className="flex flex-1 flex-col justify-around gap-6">
             {byGroup.map((g) => (
               <li key={g.g}>
                 <div className="flex justify-between gap-3 text-sm"><span className="font-medium">{g.g}</span><span className="num">{shortPeso(g.actual)} <span className="text-mute">of {shortPeso(g.budget)}</span></span></div>
-                <div className="relative mt-2 h-2.5 rounded-full bg-side">
-                  <div className={cn('h-full rounded-full', g.actual > g.budget * 1.05 ? 'bg-late' : 'bg-ink')} style={{ width: `${(g.actual / gMax) * 100}%` }} />
-                  <div className="absolute -top-1 h-[18px] w-0.5 rounded-full bg-accent" style={{ left: `${(g.budget / gMax) * 100}%` }} />
-                </div>
+                <div className="mt-2"><Meter thick value={g.actual / gMax} plan={g.budget / gMax} color={g.actual > g.budget * 1.05 ? 'rgb(var(--late))' : HUE.projects} label={`${shortPeso(g.actual)} of ${shortPeso(g.budget)}`} /></div>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       </div>
       <Table label="Variance by project" rows={rows} rowKey={(r) => r.p.id} initialSort={{ key: 'rate', down: false }} cols={[
         { key: 'wo', label: 'WO#', render: (r) => <span className="num">{r.p.woNumber}</span>, sort: (r) => r.p.woNumber },
@@ -157,9 +152,7 @@ export function ProjectComparison() {
       </Toolbar>
       {facts.length === 0 ? <Empty>Pick a project to compare.</Empty> : (
         <>
-          <section aria-label="Money by project" className="surface mb-4">
-            <h2 className="card-title">Money by project</h2>
-            <p className="text-xs text-mute">Budget, approved spend, billed and collected</p>
+          <Card title="Money by project" icon={ChartColumn} className="mb-6">
             <div className="mt-2 h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={2} barCategoryGap="22%">
@@ -169,13 +162,13 @@ export function ProjectComparison() {
                   <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={String(label)} rows={payload.map((p) => [String(p.name), peso(Number(p.value)), String(p.color)])} /> : null} />
                   <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
                   <Bar dataKey="Budget" fill="rgb(var(--silver))" stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-                  <Bar dataKey="Spent" fill="rgb(var(--ink))" stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-                  <Bar dataKey="Billed" fill="rgb(var(--tl2))" stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-                  <Bar dataKey="Collected" fill="rgb(var(--tl1))" stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+                  <Bar dataKey="Spent" fill={HUE.projects} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+                  <Bar dataKey="Billed" fill={HUE.plain} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+                  <Bar dataKey="Collected" fill={HUE.billing} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </section>
+          </Card>
           <div className="surface relative overflow-x-auto !p-0">
             <table className="w-full min-w-[560px] text-sm">
               <caption className="sr-only">Project comparison</caption>
@@ -221,18 +214,16 @@ export function SalesReports() {
         <PrintButton />
       </PageHead>
       <Tiles>
-        <Tile label="Invoiced" value={shortPeso(billed)} note={`${invoices.length} invoices`} />
-        <Tile label="Collected" value={shortPeso(paid)} note={`${billed ? Math.round((paid / billed) * 100) : 0}% of invoiced`} />
-        <Tile label="Overdue" value={String(overdue.length)} tone={overdue.length ? 'late' : undefined} note={shortPeso(sum(overdue, (x) => x.i.amount - paidOn(x.i)))} />
+        <Tile icon={Receipt} hue="billing" label="Invoiced" value={shortPeso(billed)} note={`${invoices.length} invoices`} />
+        <Tile icon={HandCoins} hue="billing" label="Collected" value={shortPeso(paid)} note={`${billed ? Math.round((paid / billed) * 100) : 0}% of invoiced`} />
+        <Tile icon={CalendarClock} hue="billing" label="Overdue" value={String(overdue.length)} tone={overdue.length ? 'late' : undefined} note={shortPeso(sum(overdue, (x) => x.i.amount - paidOn(x.i)))} />
       </Tiles>
       <Toolbar>
         <SearchBox value={q} onChange={setQ} label="Search invoices or customers" />
         <Select label="Classification" value={cls} onChange={setCls} options={CLASSIFICATIONS} all="All classes" />
       </Toolbar>
-      <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section aria-label="Invoiced and collected by month" className="surface">
-          <h2 className="card-title">Invoiced and collected by month</h2>
-          <p className="text-xs text-mute">Last 12 months, by invoice date and payment date</p>
+      <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Card title="Invoiced and collected by month" note="Last 12 months" icon={ChartColumn} hue="billing">
           <div className="mt-2 h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={months} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={2}>
@@ -241,24 +232,22 @@ export function SalesReports() {
                 <YAxis {...axis} width={56} tickFormatter={shortPeso} />
                 <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={String(label)} rows={payload.map((p) => [String(p.name), peso(Number(p.value)), String(p.color)])} /> : null} />
                 <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
-                <Bar dataKey="Invoiced" fill="rgb(var(--tl2))" stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
-                <Bar dataKey="Collected" fill="rgb(var(--tl1))" stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+                <Bar dataKey="Invoiced" fill={HUE.plain} stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+                <Bar dataKey="Collected" fill={HUE.billing} stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </section>
-        <section aria-label="By customer" className="surface">
-          <h2 className="card-title">By customer</h2>
-          <p className="mb-3 text-xs text-mute">Invoiced, with the collected part filled</p>
-          <ul className="grid gap-3">
+        </Card>
+        <Card title="By customer" note="Invoiced, with the collected part filled" icon={Building2} hue="billing">
+          <ul className="flex flex-1 flex-col justify-around gap-5">
             {byCustomer.slice(0, 8).map((x) => (
               <li key={x.c}>
                 <div className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate">{nameOf.customer(db, x.c)}</span><span className="num shrink-0 font-medium">{shortPeso(x.billed)}</span></div>
-                <div className="mt-1 h-2 rounded-full bg-side"><div className="relative h-full rounded-full bg-[rgb(var(--tl2))]" style={{ width: `${(x.billed / top) * 100}%` }}><div className="absolute inset-y-0 left-0 rounded-full bg-[rgb(var(--tl1))]" style={{ width: `${x.billed ? (x.paid / x.billed) * 100 : 0}%` }} /></div></div>
+                <div className="mt-2 h-2" title={`${shortPeso(x.paid)} collected of ${shortPeso(x.billed)}`}><div className="relative h-full min-w-2 rounded-full" style={{ width: `${(x.billed / top) * 100}%`, background: HUE.plain }}><div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${x.billed ? (x.paid / x.billed) * 100 : 0}%`, background: HUE.billing }} /></div></div>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       </div>
       <Table label="Invoices" rows={invoices} rowKey={(x) => x.i.id} initialSort={{ key: 'issued', down: true }} cols={[
         { key: 'no', label: 'Invoice', render: (x) => <span className="num">{x.i.number}</span>, sort: (x) => x.i.number },

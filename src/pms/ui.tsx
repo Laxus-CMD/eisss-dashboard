@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, ChevronRight, Download, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Download, Plus, Search, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cn, formatDay } from '../lib'
+import { IconTile, type Hue } from '../components/Card'
 import Picker from '../components/Picker'
 import { go, href, nameOf, placeOf, tabName, usePage, useRoute } from '../nav'
 import { canOpen } from './access'
@@ -56,42 +57,24 @@ export function useDeepLink(on: { new?: () => void; open?: (id: string) => void 
   }, [params, path])
 }
 
-export function Tile({ label, value, note, tone, children }: { label: string; value: string; note?: string; tone?: 'late' | 'good' | 'soon'; children?: ReactNode }) {
+export function Tile({ label, value, note, tone, icon, hue, children }: { label: string; value: string; note?: string; tone?: 'late' | 'good' | 'soon'; icon?: LucideIcon; hue?: Hue; children?: ReactNode }) {
   return (
-    <section aria-label={label} className="surface tile flex flex-col !p-4">
-      <h2 className="text-sm font-medium text-mute">{label}</h2>
-      <p className={cn('num mt-2 text-xl font-semibold tracking-tight', tone === 'late' && 'text-late', tone === 'good' && 'text-good', tone === 'soon' && 'text-soon')}>{value}</p>
-      {children}
-      {note && <p className="mt-auto pt-2 text-xs text-mute">{note}</p>}
+    <section aria-label={label} className="surface tile flex gap-4 !p-5">
+      {icon && <IconTile icon={icon} tone={hue} className="max-sm:hidden" />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h2 className="text-sm font-medium text-mute">{label}</h2>
+        <p className={cn('figure mt-2', tone === 'late' && 'text-late', tone === 'good' && 'text-good', tone === 'soon' && 'text-soon')}>{value}</p>
+        {children}
+        {note && <p className="mt-auto pt-2 text-xs text-mute">{note}</p>}
+      </div>
     </section>
   )
 }
 
-export const Tiles = ({ children }: { children: ReactNode }) => <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">{children}</div>
+export const Tiles = ({ children }: { children: ReactNode }) => <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-5 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">{children}</div>
 
-/** A share of a whole. */
-export function Bar({ value, max, tone = 'ink', label }: { value: number; max: number; tone?: 'ink' | 'accent' | 'late' | 'good' | 'info'; label: string }) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
-  const fill = { ink: 'bg-ink', accent: 'bg-accent', late: 'bg-late', good: 'bg-good-mark', info: 'bg-info' }[tone]
-  return <div className="mt-2 h-2 rounded-full bg-side" role="img" aria-label={label} title={label}><div className={cn('h-full origin-left rounded-full', fill)} style={{ width: `${pct}%` }} /></div>
-}
 
-// ---------- Chips ----------
-
-type Tone = 'neutral' | 'good' | 'soon' | 'late' | 'info' | 'accent' | 'strong'
-const TONE: Record<Tone, string> = {
-  neutral: 'bg-side text-ink', good: 'bg-good-bg text-good', soon: 'bg-soon-bg text-soon', late: 'bg-late-bg text-late', info: 'bg-info-bg text-info', accent: 'bg-accent-bg text-accent', strong: 'bg-ink text-white',
-}
-const STATUS_TONE: Record<string, Tone> = {
-  Completed: 'good', Approved: 'good', Paid: 'good', 'Under Budget': 'info', 'On Track': 'good', Checked: 'info',
-  'In Progress': 'info', 'Pending Endorsement': 'soon', 'Pending Approval': 'soon', Pending: 'soon', Submitted: 'soon', 'Partially Paid': 'soon', Sent: 'info',
-  'Over Budget': 'late', Rejected: 'late', Cancelled: 'neutral', Returned: 'late', Unpaid: 'late', High: 'late', Medium: 'soon',
-  Planned: 'neutral', Draft: 'neutral', 'Not Started': 'neutral', Low: 'neutral',
-}
-export function Chip({ children, tone = 'neutral', title }: { children: ReactNode; tone?: Tone; title?: string }) {
-  return <span title={title} className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium', TONE[tone])}>{children}</span>
-}
-export const Status = ({ s }: { s: string }) => <Chip tone={STATUS_TONE[s] ?? 'neutral'}>{s}</Chip>
+export { Chip, Status } from '../components/Pill'
 
 // ---------- Toolbar ----------
 
@@ -117,7 +100,7 @@ export function Select<T extends string>({ label, value, onChange, options, all,
   )
 }
 
-export const Toolbar = ({ children }: { children: ReactNode }) => <div className="no-print mb-3 flex flex-wrap items-center gap-2">{children}</div>
+export const Toolbar = ({ children }: { children: ReactNode }) => <div className="no-print mb-4 flex flex-wrap items-center gap-3">{children}</div>
 
 export const CsvButton = ({ onClick }: { onClick: () => void }) => <button type="button" onClick={onClick} className="btn"><Download size={15} aria-hidden />Download CSV</button>
 export const NewButton = ({ onClick, children, disabled, why }: { onClick: () => void; children: ReactNode; disabled?: boolean; why?: string }) => (
@@ -141,11 +124,11 @@ export function Table<T>({ rows, cols, rowKey, onOpen, empty = 'Nothing matches.
   }, [rows, cols, sort])
   const hide = { sm: 'max-sm:hidden', md: 'max-md:hidden', lg: 'max-lg:hidden', xl: 'max-xl:hidden', '2xl': 'max-2xl:hidden' }
   return (
-    <div className="surface !p-0">
+    <div className="surface !p-3">
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse">
           <caption className="sr-only">{label}</caption>
-          <thead className="border-b border-line">
+          <thead className="table-head">
             <tr>
               {cols.map((c) => (
                 <th key={c.key} scope="col" aria-sort={sort?.key === c.key ? (sort.down ? 'descending' : 'ascending') : undefined} className={cn('th', c.align === 'right' && 'text-right', c.hideBelow && hide[c.hideBelow])}>
@@ -176,7 +159,7 @@ export function Table<T>({ rows, cols, rowKey, onOpen, empty = 'Nothing matches.
         </table>
       </div>
       {sorted.length > shown && (
-        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm text-mute">
+        <div className="flex items-center justify-between gap-3 border-t border-line px-4 pb-1 pt-4 text-sm text-mute">
           <span className="num">Showing {shown} of {sorted.length}</span>
           <button type="button" onClick={() => setShown(shown + page)} className="btn">Show {Math.min(page, sorted.length - shown)} more</button>
         </div>
