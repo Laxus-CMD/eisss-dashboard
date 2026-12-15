@@ -48,8 +48,8 @@ export function resetSample() {
   const keepUser = db.currentUserId
   db = sampleData()
   if (db.users.some((u) => u.id === keepUser)) db.currentUserId = keepUser
-  save()
-  emit()
+  // The fresh sample starts its audit log with who reset it.
+  commit({ action: 'reset', type: 'Sample data', refId: 'sample', ref: 'Sample data', old: null, new: null }, () => {})
 }
 
 export function useSession() {

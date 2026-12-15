@@ -60,3 +60,11 @@ describe('store', () => {
     expect(getDb().projects.length).toBeGreaterThan(0)
   })
 })
+
+describe('reset', () => {
+  it('records who reset the sample', async () => {
+    const { getDb, resetSample } = await freshStore()
+    resetSample()
+    expect(getDb().audit[0]).toMatchObject({ action: 'reset', type: 'Sample data' })
+  })
+})

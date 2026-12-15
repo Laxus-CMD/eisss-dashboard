@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { sampleData, type Invoice, type Liquidation, type Phase } from './model'
-import { budgetHealth, canMove, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
+import { sampleData, type Invoice, type Liquidation, type Phase, type User } from './model'
+import { budgetHealth, canMove, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
 
 describe('timeline math', () => {
   it('counts both ends of a span', () => {
@@ -119,5 +119,43 @@ describe('project wizard validation', () => {
   })
   it('needs a budget line before saving', () => {
     expect(validateStep(4, base, db).budgets).toBeDefined()
+  })
+})
+
+describe('users and roles', () => {
+  const setup = () => {
+    const db = sampleData()
+    const adminRole = db.roles.find((r) => r.permissions.includes('super.users'))!
+    const plainRole = db.roles.find((r) => !r.permissions.includes('super.users'))!
+    db.users.forEach((u) => { u.roleId = plainRole.id; u.active = true })
+    const [admin, clerk, other] = db.users as [User, User, User]
+    admin.roleId = adminRole.id
+    return { db, adminRole, plainRole, admin, clerk, other }
+  }
+  it('stops a user changing their own role, even an admin', () => {
+    const { db, adminRole, clerk, admin, plainRole } = setup()
+    expect(roleChangeBlocked(db, { id: clerk.id, isAdmin: false }, clerk, adminRole.id)).toMatch(/own role/)
+    expect(roleChangeBlocked(db, { id: admin.id, isAdmin: true }, admin, plainRole.id)).toMatch(/own role/)
+  })
+  it('only lets an admin give full access', () => {
+    const { db, adminRole, clerk, other, admin } = setup()
+    expect(roleChangeBlocked(db, { id: clerk.id, isAdmin: false }, other, adminRole.id)).toMatch(/full access/)
+    expect(roleChangeBlocked(db, { id: clerk.id, isAdmin: false }, undefined, adminRole.id)).toMatch(/full access/)
+    expect(roleChangeBlocked(db, { id: admin.id, isAdmin: true }, other, adminRole.id)).toBe('')
+  })
+  it('keeps at least one active admin', () => {
+    const { db, adminRole, plainRole, admin, other } = setup()
+    expect(lastAdminBlocked(db, admin)).toMatch(/last active/)
+    other.roleId = adminRole.id
+    expect(lastAdminBlocked(db, admin)).toBe('')
+    expect(roleChangeBlocked(db, { id: other.id, isAdmin: true }, admin, plainRole.id)).toBe('')
+    other.active = false
+    expect(roleChangeBlocked(db, { id: other.id, isAdmin: true }, admin, plainRole.id)).toMatch(/last active/)
+  })
+  it('only lets an admin manage an admin', () => {
+    const { db, admin, other } = setup()
+    expect(userManageBlocked(db, false, admin)).toMatch(/full access/)
+    expect(userManageBlocked(db, true, admin)).toBe('')
+    expect(userManageBlocked(db, false, other)).toBe('')
   })
 })

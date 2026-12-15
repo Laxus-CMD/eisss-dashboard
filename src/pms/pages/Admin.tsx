@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react'
 import { cn } from '../../lib'
 import { useTheme, type ThemeChoice } from '../../theme'
 import { PERMISSIONS, type Role, type User } from '../model'
-import { budgetHealth } from '../rules'
+import { budgetHealth, lastAdminBlocked, roleChangeBlocked, userManageBlocked } from '../rules'
 import { commit, nameOf, resetSample, switchUser, toast, uid, useSession } from '../store'
 import { Ask, Chip, day, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Toolbar, type Col } from '../ui'
 import { IconBtn } from './Projects'
@@ -26,7 +26,7 @@ export function Users() {
     { key: 'emp', label: 'Employee record', render: (u) => (u.employeeId ? nameOf.emp(db, u.employeeId) : <span className="text-mute">None</span>), hideBelow: 'lg' },
     { key: 'last', label: 'Last sign-in', render: (u) => <span className="num">{day(u.lastLogin)}</span>, sort: (u) => u.lastLogin, hideBelow: 'md' },
     { key: 'state', label: 'State', render: (u) => <span className="flex flex-wrap gap-1">{u.active ? <Chip tone="good">Active</Chip> : <Chip>Inactive</Chip>}{u.mustChangePassword && <Chip tone="soon">Must change password</Chip>}</span> },
-    { key: 'act', label: 'Actions', render: (u) => can('users.edit') ? (
+    { key: 'act', label: 'Actions', render: (u) => can('users.edit') && !userManageBlocked(db, can('super.users'), u) ? (
       <span className="flex gap-1">
         <IconBtn label={`Edit ${u.name}`} onClick={() => setEdit({ u })}><Pencil size={15} /></IconBtn>
         <IconBtn label={`Reset password for ${u.name}`} onClick={() => setAsk({ kind: 'reset', u })}><KeyRound size={15} /></IconBtn>
@@ -38,6 +38,9 @@ export function Users() {
   const doAsk = () => {
     if (!ask) return
     const u = ask.u
+    // The buttons are hidden when not allowed. Checked again here, since the record may have changed meanwhile.
+    const blocked = userManageBlocked(db, can('super.users'), u) || (ask.kind !== 'reset' && (ask.kind === 'delete' || u.active) ? lastAdminBlocked(db, u) : '')
+    if (blocked) { toast(blocked); setAsk(null); return }
     if (ask.kind === 'reset') { commit({ action: 'reset-password', type: 'User', refId: u.id, ref: u.email, old: null, new: { must_change_password: true } }, (d) => { d.users.find((x) => x.id === u.id)!.mustChangePassword = true }); toast(`Reset link sent to ${u.name}`) }
     if (ask.kind === 'off') { commit({ action: 'update', type: 'User', refId: u.id, ref: u.email, old: { active: u.active }, new: { active: !u.active } }, (d) => { d.users.find((x) => x.id === u.id)!.active = !u.active }); toast(`${u.name} ${u.active ? 'deactivated' : 'activated'}`) }
     if (ask.kind === 'delete') { commit({ action: 'delete', type: 'User', refId: u.id, ref: u.email, old: { name: u.name }, new: null }, (d) => { d.users = d.users.filter((x) => x.id !== u.id); d.employees.forEach((e) => { if (e.userId === u.id) delete e.userId }) }); toast(`${u.name} deleted`) }
@@ -64,7 +67,8 @@ export function Users() {
 }
 
 function UserForm({ u, onClose }: { u?: User; onClose: () => void }) {
-  const { db } = useSession()
+  const { db, can, user: me } = useSession()
+  const actor = { id: me.id, isAdmin: can('super.users') }
   const [d, setD] = useState<User>(u ?? { id: uid('usr'), name: '', email: '', roleId: '', employeeId: '', mustChangePassword: true, active: true, lastLogin: '' })
   const [e, setE] = useState<Record<string, string>>({})
   const save = () => {
@@ -73,6 +77,7 @@ function UserForm({ u, onClose }: { u?: User; onClose: () => void }) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) x.email = 'Enter a valid email address.'
     else if (db.users.some((k) => k.id !== d.id && k.email.toLowerCase() === d.email.toLowerCase())) x.email = 'Another user has this email.'
     if (!d.roleId) x.roleId = 'Pick a role.'
+    else { const why = roleChangeBlocked(db, actor, u, d.roleId); if (why) x.roleId = why }
     setE(x)
     if (Object.keys(x).length) return
     commit({ action: u ? 'update' : 'create', type: 'User', refId: d.id, ref: d.email, old: u ? { role: nameOf.user(db, u.id) && db.roles.find((r) => r.id === u.roleId)?.name } : null, new: { name: d.name, role: db.roles.find((r) => r.id === d.roleId)?.name } }, (db2) => {
@@ -89,7 +94,7 @@ function UserForm({ u, onClose }: { u?: User; onClose: () => void }) {
       <div className="grid gap-4">
         <Field label="Name" required error={e.name}>{(p) => <input {...p} value={d.name} onChange={(ev) => setD({ ...d, name: ev.target.value })} className="input" />}</Field>
         <Field label="Email" required error={e.email}>{(p) => <input {...p} type="email" value={d.email} onChange={(ev) => setD({ ...d, email: ev.target.value })} className="input" />}</Field>
-        <Field label="Role" required error={e.roleId}>{(p) => <Picker {...p} value={d.roleId} onChange={(ev) => setD({ ...d, roleId: ev.target.value })} className="input"><option value="">Select…</option>{db.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Picker>}</Field>
+        <Field label="Role" required error={e.roleId} hint={u?.id === me.id ? 'You cannot change your own role.' : undefined}>{(p) => <Picker {...p} disabled={u?.id === me.id} value={d.roleId} onChange={(ev) => setD({ ...d, roleId: ev.target.value })} className="input"><option value="">Select…</option>{db.roles.map((r) => <option key={r.id} value={r.id} disabled={!!roleChangeBlocked(db, actor, u, r.id)}>{r.name}</option>)}</Picker>}</Field>
         <Field label="Employee record" hint="Links tasks and assignments to this account.">{(p) => <Picker {...p} value={d.employeeId ?? ''} onChange={(ev) => setD({ ...d, employeeId: ev.target.value })} className="input"><option value="">None</option>{db.employees.filter((x) => !x.userId || x.userId === d.id).map((x) => <option key={x.id} value={x.id}>{x.firstName} {x.lastName} · {x.position}</option>)}</Picker>}</Field>
         {!u && <Note tone="info">No password is set here. The user gets an email link and must choose a password at first sign-in.</Note>}
       </div>
@@ -340,10 +345,10 @@ export function Preferences() {
           <div className="flex flex-wrap gap-2 text-sm text-mute">
             <Chip>{db.projects.filter((p) => !p.archived).length} projects</Chip><Chip>{db.entries.length} cost entries</Chip><Chip>{db.prs.length + db.pos.length + db.rfps.length} purchase and payment documents</Chip><Chip>{db.audit.length} audit entries</Chip>
           </div>
-          <button type="button" className="btn-danger mt-4" onClick={() => setReset(true)}>Reset sample data</button>
+          {admin ? <button type="button" className="btn-danger mt-4" onClick={() => setReset(true)}>Reset sample data</button> : <p className="mt-4 text-sm text-mute">Only a user with full access can reset the sample data.</p>}
         </Section>
       </div>
-      <Ask open={reset} title="Reset the sample data?" body="Every change made in this browser is lost and the original sample comes back." confirm="Reset" danger onClose={() => setReset(false)} onConfirm={() => { resetSample(); setReset(false); toast('Sample data reset') }} />
+      <Ask open={reset} title="Reset the sample data?" body="Every change made in this browser is lost and the original sample comes back." confirm="Reset" danger onClose={() => setReset(false)} onConfirm={() => { if (admin) { resetSample(); toast('Sample data reset') } setReset(false) }} />
     </div>
   )
 }
