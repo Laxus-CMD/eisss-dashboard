@@ -1,6 +1,7 @@
 import { Lock, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { addDays, PAYMENT_METHODS, PAYMENT_TERMS, PRIORITIES, TODAY, type Db, type DocLine, type DocStatus, type PaymentMethod, type PaymentRequest, type PurchaseOrder, type PurchaseRequest } from '../model'
+import { addDays, PAYMENT_METHODS, PAYMENT_TERMS, PRIORITIES, type Db, type DocLine, type DocStatus, type PaymentMethod, type PaymentRequest, type PurchaseOrder, type PurchaseRequest } from '../model'
+import { today } from '../clock'
 import { canMove, docTotal, downloadCsv, journal, locked, MOVES, nextNumber, peso, poRoom, rfpFigures, signers, SUBMIT_WHY, submitAllowed, sum, type DocKind } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, CsvButton, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
@@ -72,7 +73,7 @@ export function DocSheet({ kind, id, onClose, onEdit }: { kind: DocKind; id: str
     commit({ action, type: META[kind].type, refId: doc.id, ref: doc.number, old: { status: doc.status }, new: { status: mv.to, ...(remarks ? { remarks } : {}) } }, (d) => {
       const x = META[kind].list(d).find((k) => k.id === doc.id)!
       x.status = mv.to
-      x.history.push({ action: mv.done, by: user.id, at: TODAY, ...(remarks ? { remarks } : {}) })
+      x.history.push({ action: mv.done, by: user.id, at: today(), ...(remarks ? { remarks } : {}) })
     })
     toast(`${doc.number} ${mv.done.toLowerCase()}`)
   }
@@ -157,7 +158,7 @@ function printDoc(kind: DocKind, doc: AnyDoc, db: Db) {
     <p>Project: ${esc(nameOf.wo(db, doc.projectId))} ${esc(nameOf.project(db, doc.projectId))}<br>${kind === 'rfp' ? 'Payee' : 'Vendor'}: ${esc(party(db, kind, doc))}<br>Date: ${esc(day(dated(kind, doc)))}</p>
     ${lines.length ? `<table><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr>${rows}<tr><th colspan="3" class="r">Total</th><th>${esc(peso(docTotal(lines), true))}</th></tr></table>` : `<p>Net payable: ${esc(peso(amount(kind, doc), true))}</p>`}
     <div class="sig"><div>Prepared by<br>${esc(nameOf.user(db, s.preparer))}</div><div>${kind === 'rfp' ? 'Verified' : 'Endorsed'} by<br>${esc(s.endorser ? nameOf.user(db, s.endorser) : '')}</div><div>Approved by<br>${esc(nameOf.user(db, [...doc.history].reverse().find((h) => h.action === 'Approved')?.by ?? ''))}</div></div>
-    <p style="margin-top:32px;color:#666">Sample data. Printed ${esc(day(TODAY))}.</p><script>window.print()</script></body></html>`)
+    <p style="margin-top:32px;color:#666">Sample data. Printed ${esc(day(today()))}.</p><script>window.print()</script></body></html>`)
   w.document.close()
 }
 
@@ -193,8 +194,8 @@ function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; o
   const existing = id ? (kind === 'pr' ? db.prs : db.pos).find((d) => d.id === id) : undefined
   const freePrs = db.prs.filter((p) => p.status === 'Approved' && !db.pos.some((o) => o.prId === p.id && o.status !== 'Rejected'))
   const [d, setD] = useState<Record<string, unknown>>(() => existing ? { ...existing } : kind === 'pr'
-    ? { projectId: '', vendorId: '', requested: TODAY, required: addDays(TODAY, 14), priority: 'Medium', purpose: '', withQuotation: true, currency: 'PHP', lines: [] as DocLine[] }
-    : { prId: '', projectId: '', vendorId: '', issued: TODAY, delivery: addDays(TODAY, 21), terms: 'Net 30', lines: [] as DocLine[] })
+    ? { projectId: '', vendorId: '', requested: today(), required: addDays(today(), 14), priority: 'Medium', purpose: '', withQuotation: true, currency: 'PHP', lines: [] as DocLine[] }
+    : { prId: '', projectId: '', vendorId: '', issued: today(), delivery: addDays(today(), 21), terms: 'Net 30', lines: [] as DocLine[] })
   const [e, setE] = useState<Record<string, string>>({})
   const set = (c: Record<string, unknown>) => setD({ ...d, ...c })
   const lines = d.lines as DocLine[]
@@ -213,15 +214,15 @@ function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; o
     setE(x)
     if (Object.keys(x).length) return
     const list = kind === 'pr' ? 'prs' : 'pos'
-    const series = existing ? null : nextNumber(db, `${kind === 'pr' ? 'PR' : 'PO'}-${TODAY.slice(0, 4)}`, db[list].map((k) => k.number))
+    const series = existing ? null : nextNumber(db, `${kind === 'pr' ? 'PR' : 'PO'}-${today().slice(0, 4)}`, db[list].map((k) => k.number))
     const number = existing?.number ?? series!.number
     const docId = existing?.id ?? uid(kind)
     commit({ action: existing ? 'update' : 'create', type: META[kind].type, refId: docId, ref: number, old: existing ? { status: existing.status } : null, new: { status: submit ? 'Pending Endorsement' : existing?.status ?? 'Draft', amount: docTotal(lines) } }, (db2) => {
       const arr = db2[list] as (PurchaseRequest | PurchaseOrder)[]
       if (series) db2.seq[series.key] = series.n
-      const history = existing ? [...existing.history] : [{ action: 'Created', by: user.id, at: TODAY }]
-      if (existing && existing.createdBy !== user.id) history.push({ action: 'Edited', by: user.id, at: TODAY })
-      if (submit) history.push({ action: 'Submitted', by: user.id, at: TODAY })
+      const history = existing ? [...existing.history] : [{ action: 'Created', by: user.id, at: today() }]
+      if (existing && existing.createdBy !== user.id) history.push({ action: 'Edited', by: user.id, at: today() })
+      if (submit) history.push({ action: 'Submitted', by: user.id, at: today() })
       const doc = { ...d, id: docId, number, status: submit ? 'Pending Endorsement' : existing?.status ?? 'Draft', createdBy: existing?.createdBy ?? user.id, history } as unknown as PurchaseRequest & PurchaseOrder
       const i = arr.findIndex((k) => k.id === docId)
       if (i >= 0) arr[i] = doc
@@ -271,7 +272,7 @@ function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
   const existing = id ? db.rfps.find((d) => d.id === id) : undefined
   // A PO can be paid in parts, never past its total.
   const okPos = db.pos.filter((p) => (p.status === 'Approved' || p.status === 'Completed') && (poRoom(db, p.id, id) > 0.005 || p.id === existing?.poId))
-  const [d, setD] = useState<Omit<PaymentRequest, 'id' | 'number' | 'status' | 'createdBy' | 'history'>>(() => existing ?? { poId: '', projectId: '', payee: '', addressTo: 'Finance Department', requested: TODAY, due: addDays(TODAY, 15), invoiceAmount: 0, ewtRate: 0.02, otherCharges: 0, method: 'Bank Transfer', description: '', siNumber: '' })
+  const [d, setD] = useState<Omit<PaymentRequest, 'id' | 'number' | 'status' | 'createdBy' | 'history'>>(() => existing ?? { poId: '', projectId: '', payee: '', addressTo: 'Finance Department', requested: today(), due: addDays(today(), 15), invoiceAmount: 0, ewtRate: 0.02, otherCharges: 0, method: 'Bank Transfer', description: '', siNumber: '' })
   const [e, setE] = useState<Record<string, string>>({})
   const set = (c: Partial<typeof d>) => setD({ ...d, ...c })
   const f = rfpFigures(d)
@@ -286,14 +287,14 @@ function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
     if (!d.description.trim()) x.description = 'Description is required.'
     setE(x)
     if (Object.keys(x).length) return
-    const series = existing ? null : nextNumber(db, `RFP-${TODAY.slice(0, 4)}`, db.rfps.map((k) => k.number))
+    const series = existing ? null : nextNumber(db, `RFP-${today().slice(0, 4)}`, db.rfps.map((k) => k.number))
     const number = existing?.number ?? series!.number
     const docId = existing?.id ?? uid('rfp')
     commit({ action: existing ? 'update' : 'create', type: 'Request for payment', refId: docId, ref: number, old: existing ? { status: existing.status } : null, new: { status: submit ? 'Pending Endorsement' : 'Draft', amount_paid: f.payable } }, (db2) => {
       if (series) db2.seq[series.key] = series.n
-      const history = existing ? [...existing.history] : [{ action: 'Created', by: user.id, at: TODAY }]
-      if (existing && existing.createdBy !== user.id) history.push({ action: 'Edited', by: user.id, at: TODAY })
-      if (submit) history.push({ action: 'Submitted', by: user.id, at: TODAY })
+      const history = existing ? [...existing.history] : [{ action: 'Created', by: user.id, at: today() }]
+      if (existing && existing.createdBy !== user.id) history.push({ action: 'Edited', by: user.id, at: today() })
+      if (submit) history.push({ action: 'Submitted', by: user.id, at: today() })
       const doc: PaymentRequest = { ...d, id: docId, number, status: submit ? 'Pending Endorsement' : existing?.status ?? 'Draft', createdBy: existing?.createdBy ?? user.id, history }
       const i = db2.rfps.findIndex((k) => k.id === docId)
       if (i >= 0) db2.rfps[i] = doc

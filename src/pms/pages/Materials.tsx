@@ -1,6 +1,7 @@
 import { Check, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { TODAY, type MaterialItem, type MaterialRequest } from '../model'
+import { type MaterialItem, type MaterialRequest } from '../model'
+import { today } from '../clock'
 import { nextNumber, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
@@ -104,9 +105,9 @@ function RequestForm({ onClose }: { onClose: () => void }) {
     setE(x)
     if (Object.keys(x).length) return
     const id = uid('mr')
-    const series = nextNumber(db, `MR-${TODAY.slice(0, 4)}`, db.materials.map((k) => k.number))
+    const series = nextNumber(db, `MR-${today().slice(0, 4)}`, db.materials.map((k) => k.number))
     const number = series.number
-    commit({ action: 'create', type: 'Material request', refId: id, ref: number, old: null, new: { status: 'pending', items: items.length } }, (d) => { d.seq[series.key] = series.n; d.materials.unshift({ id, number, projectId, requestedBy: user.id, status: 'Pending', remarks, items, createdAt: TODAY }) })
+    commit({ action: 'create', type: 'Material request', refId: id, ref: number, old: null, new: { status: 'pending', items: items.length } }, (d) => { d.seq[series.key] = series.n; d.materials.unshift({ id, number, projectId, requestedBy: user.id, status: 'Pending', remarks, items, createdAt: today() }) })
     toast(`${number} sent for approval`)
     onClose()
   }
@@ -190,7 +191,7 @@ function UsageForm({ onClose, userId }: { onClose: () => void; userId: string })
       setE(x)
       if (Object.keys(x).length) return
       const id = uid('use')
-      commit({ action: 'create', type: 'Material usage', refId: id, ref: req!.number, old: null, new: { item: nameOf.item(db, itemId), qty_used: n } }, (d) => { d.usages.push({ id, requestId, itemId, qty: n, remarks, loggedBy: userId, at: TODAY }) })
+      commit({ action: 'create', type: 'Material usage', refId: id, ref: req!.number, old: null, new: { item: nameOf.item(db, itemId), qty_used: n } }, (d) => { d.usages.push({ id, requestId, itemId, qty: n, remarks, loggedBy: userId, at: today() }) })
       toast('Usage logged')
       onClose()
     }}>Log usage</button></>}>

@@ -1,6 +1,7 @@
 // One in-browser copy of the sample data. Changes are kept in this browser until reset.
 import { useMemo, useSyncExternalStore } from 'react'
-import { sampleData, TODAY, type Audit, type Db } from './model'
+import { sampleData, type Audit, type Db } from './model'
+import { today } from './clock'
 import { AUDIT_CAP, browserStorage, parseSaved, serialize, type DataSource } from './persist'
 
 /** The key keeps its old name so data saved before versioning is found and migrated. */
@@ -63,7 +64,7 @@ export const useDb = () => useSyncExternalStore(subscribe, () => db)
 export const getDb = () => db
 
 /** The clock of the sample world, so dates line up with the sample records. */
-export const now = () => `${TODAY}T${new Date().toTimeString().slice(0, 8)}`
+export const now = () => `${today()}T${new Date().toTimeString().slice(0, 8)}`
 
 export interface Change { action: string; type: string; refId: string; ref: string; old?: Record<string, unknown> | null; new?: Record<string, unknown> | null }
 

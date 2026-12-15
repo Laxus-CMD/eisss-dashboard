@@ -1,7 +1,8 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { cn, daysBetween } from '../../lib'
-import { PRIORITIES, TASK_STATUSES, TODAY, type Task, type TaskStatus } from '../model'
+import { PRIORITIES, TASK_STATUSES, type Task, type TaskStatus } from '../model'
+import { today } from '../clock'
 import { overlaps, phaseStatus, timelineSummary } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, Chip, day, Empty, Field, NewButton, PageHead, SearchBox, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col } from '../ui'
@@ -10,17 +11,17 @@ import Picker from '../../components/Picker'
 
 const dueText = (t: Task) => {
   if (t.status === 'Completed') return `Done ${day(t.completedOn)}`
-  const n = daysBetween(TODAY, t.due)
+  const n = daysBetween(today(), t.due)
   return n === 0 ? 'Due today' : n < 0 ? `${-n} day${n === -1 ? '' : 's'} late` : `Due in ${n} day${n === 1 ? '' : 's'}`
 }
-const late = (t: Task) => t.status !== 'Completed' && t.due < TODAY
+const late = (t: Task) => t.status !== 'Completed' && t.due < today()
 
 function moveTask(t: Task, status: TaskStatus) {
   if (t.status === status) return
   commit({ action: 'update', type: 'Task', refId: t.id, ref: t.name, old: { task_status: t.status }, new: { task_status: status } }, (d) => {
     const x = d.tasks.find((k) => k.id === t.id)!
     x.status = status
-    x.completedOn = status === 'Completed' ? TODAY : ''
+    x.completedOn = status === 'Completed' ? today() : ''
   })
   toast(`${t.name} moved to ${status}`)
 }
@@ -41,7 +42,7 @@ export function MyTasks() {
       <PageHead title="My Tasks" count={employee ? `Assigned to ${employee.firstName} ${employee.lastName}` : 'This account has no employee record'} />
       <Tiles>
         <Tile label="Late" value={String(open.filter(late).length)} tone={open.some(late) ? 'late' : undefined} note="Past the due date" />
-        <Tile label="Due this week" value={String(open.filter((t) => t.due >= TODAY && daysBetween(TODAY, t.due) <= 7).length)} />
+        <Tile label="Due this week" value={String(open.filter((t) => t.due >= today() && daysBetween(today(), t.due) <= 7).length)} />
       </Tiles>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div>
@@ -93,7 +94,7 @@ export function MyTasks() {
 
 function TaskForm({ task, projectId, onClose }: { task?: Task; projectId: string; onClose: () => void }) {
   const { db } = useSession()
-  const [t, setT] = useState<Task>(task ?? { id: uid('tsk'), projectId, name: '', description: '', status: 'Not Started', assigneeId: '', due: TODAY, completedOn: '', priority: 'Medium' })
+  const [t, setT] = useState<Task>(task ?? { id: uid('tsk'), projectId, name: '', description: '', status: 'Not Started', assigneeId: '', due: today(), completedOn: '', priority: 'Medium' })
   const [e, setE] = useState<Record<string, string>>({})
   const save = () => {
     const x: Record<string, string> = {}
@@ -103,7 +104,7 @@ function TaskForm({ task, projectId, onClose }: { task?: Task; projectId: string
     setE(x)
     if (Object.keys(x).length) return
     commit({ action: task ? 'update' : 'create', type: 'Task', refId: t.id, ref: t.name, old: task ? { task_status: task.status, due_date: task.due } : null, new: { task_name: t.name, task_status: t.status, due_date: t.due } }, (d) => {
-      const fixed = { ...t, completedOn: t.status === 'Completed' ? t.completedOn || TODAY : '' }
+      const fixed = { ...t, completedOn: t.status === 'Completed' ? t.completedOn || today() : '' }
       const i = d.tasks.findIndex((k) => k.id === t.id)
       if (i >= 0) d.tasks[i] = fixed
       else d.tasks.push(fixed)
@@ -255,7 +256,7 @@ export function Gantt() {
     return { all, withTimeline, rows }
   }, [db.projects, status, needle])
   const scale = useMemo(() => {
-    const dates = rows.flatMap((p) => p.phases.flatMap((ph) => [ph.plannedStart, ph.plannedEnd, ph.actualStart, ph.actualEnd])).filter(Boolean).concat(TODAY).sort()
+    const dates = rows.flatMap((p) => p.phases.flatMap((ph) => [ph.plannedStart, ph.plannedEnd, ph.actualStart, ph.actualEnd])).filter(Boolean).concat(today()).sort()
     const first = new Date(Date.parse(dates[0]!)), last = new Date(Date.parse(dates[dates.length - 1]!))
     const start = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1), end = Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1)
     const at = (iso: string) => ((Date.parse(iso) - start) / (end - start)) * 100
@@ -272,7 +273,7 @@ export function Gantt() {
     const el = scroller.current
     if (!el || placed.current) return
     placed.current = true
-    el.scrollLeft = Math.max(0, 220 + ((el.scrollWidth - 220) * scale.at(TODAY)) / 100 - el.clientWidth * 0.65)
+    el.scrollLeft = Math.max(0, 220 + ((el.scrollWidth - 220) * scale.at(today())) / 100 - el.clientWidth * 0.65)
   }, [scale])
   return (
     <div>
@@ -303,7 +304,7 @@ export function Gantt() {
                     <div className="min-w-0 px-3 py-2"><p className="truncate font-semibold">{p.name}</p><p className="num text-xs text-mute">{p.woNumber} · {s.percent}% done</p></div>
                     <div className="relative">
                       {scale.months.map((m) => <span key={m.left} className="absolute inset-y-0 border-l border-line/70" style={{ left: `${m.left}%` }} />)}
-                      <span className="absolute inset-y-0 w-0.5 bg-accent" style={{ left: `${scale.at(TODAY)}%` }} />
+                      <span className="absolute inset-y-0 w-0.5 bg-accent" style={{ left: `${scale.at(today())}%` }} />
                     </div>
                   </div>
                   {p.phases.map((ph, i) => (
@@ -311,9 +312,9 @@ export function Gantt() {
                       <div className="flex min-w-0 items-center gap-2 py-2 pl-6 pr-3 text-mute"><span className="truncate">{nameOf.phase(ph.phaseId)}</span>{overlaps(p.phases, i) && <AlertTriangle size={12} className="shrink-0 text-soon" aria-label="Overlaps the previous phase" />}</div>
                       <div className="relative" title={`${nameOf.phase(ph.phaseId)}: planned ${day(ph.plannedStart)} to ${day(ph.plannedEnd)}${ph.actualStart ? `, actual from ${day(ph.actualStart)}${ph.actualEnd ? ` to ${day(ph.actualEnd)}` : ''}` : ''}`}>
                         {scale.months.map((m) => <span key={m.left} className="absolute inset-y-0 border-l border-line/70" style={{ left: `${m.left}%` }} />)}
-                        <span className="absolute inset-y-0 w-0.5 bg-accent/60" style={{ left: `${scale.at(TODAY)}%` }} />
+                        <span className="absolute inset-y-0 w-0.5 bg-accent/60" style={{ left: `${scale.at(today())}%` }} />
                         <span className="absolute top-1.5 h-2 rounded-full bg-silver" style={{ left: `${scale.at(ph.plannedStart)}%`, width: `${scale.width(ph.plannedStart, ph.plannedEnd)}%` }} />
-                        {ph.actualStart && <span className={cn('absolute top-[18px] h-2 rounded-full', ph.actualEnd ? 'bg-ink' : 'bg-accent')} style={{ left: `${scale.at(ph.actualStart)}%`, width: `${scale.width(ph.actualStart, ph.actualEnd || TODAY)}%` }} />}
+                        {ph.actualStart && <span className={cn('absolute top-[18px] h-2 rounded-full', ph.actualEnd ? 'bg-ink' : 'bg-accent')} style={{ left: `${scale.at(ph.actualStart)}%`, width: `${scale.width(ph.actualStart, ph.actualEnd || today())}%` }} />}
                         <span className="sr-only">{phaseStatus(ph)}</span>
                       </div>
                     </div>

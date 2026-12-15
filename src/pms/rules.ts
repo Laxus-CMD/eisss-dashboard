@@ -1,6 +1,7 @@
 // Business rules from the report (sections 6, 7, 11 and the rebuild blueprint in 16.2).
 import type { CostEntry, Db, DocLine, DocStatus, Invoice, Liquidation, PaymentRequest, Phase, Project, Settings, User } from './model'
-import { TODAY, WO_PREFIX } from './model'
+import { WO_PREFIX } from './model'
+import { today } from './clock'
 
 const DAY = 86_400_000
 const ms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
@@ -224,14 +225,14 @@ export function validateStep(step: number, d: Draft, db: Db): Errors {
   const req = (k: keyof Draft, label: string) => { if (!String(d[k] ?? '').trim()) e[k] = `${label} is required.` }
   if (step === 0) {
     req('woDate', 'Work order date')
-    if (d.woDate && d.woDate > TODAY) e.woDate = 'Work order date cannot be in the future.'
+    if (d.woDate && d.woDate > today()) e.woDate = 'Work order date cannot be in the future.'
     req('name', 'Project name')
     req('description', 'Description')
     req('classification', 'Project classification')
   }
   if (step === 1) {
     req('poNumber', 'Purchase order number')
-    if (d.poDate && d.poDate > TODAY) e.poDate = 'Purchase order date cannot be in the future.'
+    if (d.poDate && d.poDate > today()) e.poDate = 'Purchase order date cannot be in the future.'
     req('customerId', 'Customer')
     if (d.subsidiaryId && !db.customers.find((c) => c.id === d.customerId)?.subsidiaries.some((s) => s.id === d.subsidiaryId)) e.subsidiaryId = 'Subsidiary must belong to the chosen customer.'
     req('woType', 'Work order type')
@@ -251,8 +252,8 @@ export function validateStep(step: number, d: Draft, db: Db): Errors {
       if (p.plannedStart && p.plannedEnd && p.plannedEnd < p.plannedStart) put(`phase.${i}.plannedEnd`, 'Planned end date must be on or after planned start date.')
       if (p.actualStart && p.actualEnd && p.actualEnd < p.actualStart) put(`phase.${i}.actualEnd`, 'Actual end date must be on or after actual start date.')
       if (p.actualEnd && !p.actualStart) put(`phase.${i}.actualStart`, 'Set the actual start before the actual end.')
-      if (p.actualStart > TODAY) put(`phase.${i}.actualStart`, 'Actual dates cannot be in the future.')
-      if (p.actualEnd > TODAY) put(`phase.${i}.actualEnd`, 'Actual dates cannot be in the future.')
+      if (p.actualStart > today()) put(`phase.${i}.actualStart`, 'Actual dates cannot be in the future.')
+      if (p.actualEnd > today()) put(`phase.${i}.actualEnd`, 'Actual dates cannot be in the future.')
     })
     if (d.phases.length && !d.kickoff) e.kickoff = 'Project kickoff date is required when phases are set.'
     req('status', 'Project status')
