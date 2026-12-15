@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Invoice, type Liquidation, type Phase, type User } from './model'
-import { budgetHealth, budgetLinesRemovedInUse, canMove, projectChildren, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
+import { budgetHealth, csvSafe, budgetLinesRemovedInUse, canMove, projectChildren, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
 
 describe('timeline math', () => {
   it('counts both ends of a span', () => {
@@ -213,5 +213,15 @@ describe('project integrity', () => {
   it('keeps the first error for a phase field', () => {
     const d = { kickoff: '2026-05-01', phases: [{ phaseId: 'ph1', plannedStart: '2026-04-01', plannedEnd: '', actualStart: '', actualEnd: '' }], status: 'Planned', priority: 'Low', classification: 'Internal' } as unknown as Draft
     expect(validateStep(3, d, sampleData())['phase.0.plannedStart']).toBe('Planned start and end are required.')
+  })
+})
+
+describe('CSV export', () => {
+  it('writes formula-like text as text and leaves numbers alone', () => {
+    expect(csvSafe('=HYPERLINK("http://x")')).toBe(`'=HYPERLINK("http://x")`)
+    expect(csvSafe('+63 912')).toBe(`'+63 912`)
+    expect(csvSafe('@SUM(A1)')).toBe(`'@SUM(A1)`)
+    expect(csvSafe(-500)).toBe('-500')
+    expect(csvSafe('Pump overhaul')).toBe('Pump overhaul')
   })
 })

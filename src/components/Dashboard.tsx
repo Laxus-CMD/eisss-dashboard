@@ -3,7 +3,7 @@ import {
   FolderKanban, ListChecks, Plus, Receipt, Search, Target, TrendingDown, TrendingUp, Wallet, type LucideIcon,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { cn, daysBetween, formatDay } from '../lib'
+import { cn, daysBetween, formatDay, storage } from '../lib'
 import { href } from '../nav'
 import { TODAY } from '../pms/model'
 import { peso, shortPeso } from '../pms/rules'
@@ -486,8 +486,8 @@ const TABS: { id: Tab; label: string }[] = [{ id: 'risk', label: 'Risk and sched
 
 function Analytics() {
   const [tab, setTab] = useState<Tab>('risk')
-  const [open, setOpen] = useState(() => localStorage.getItem('eisss.dash.analytics') !== 'closed')
-  useEffect(() => localStorage.setItem('eisss.dash.analytics', open ? 'open' : 'closed'), [open])
+  const [open, setOpen] = useState(() => storage.get('eisss.dash.analytics') !== 'closed')
+  useEffect(() => storage.set('eisss.dash.analytics', open ? 'open' : 'closed'), [open])
   return (
     <section aria-labelledby="an-h" className="tray">
       <header className="tray-head flex-wrap">

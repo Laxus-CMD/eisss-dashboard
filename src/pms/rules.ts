@@ -293,8 +293,11 @@ export function projectChildren(db: Db, id: string) {
 
 // ----- Files -----
 
+/** Text that starts like a formula (= + - @, tab or return) gets a leading quote, so Excel and Sheets show it instead of running it. Numbers stay numbers. */
+export const csvSafe = (v: string | number) => (typeof v === 'number' ? String(v) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v)
+
 export function downloadCsv(name: string, header: string[], rows: (string | number)[][]) {
-  const cell = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+  const cell = (v: string | number) => { const s = csvSafe(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
   const text = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')
   const url = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a')

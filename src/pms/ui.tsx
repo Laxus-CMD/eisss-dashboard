@@ -1,7 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronRight, Download, Plus, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cn, formatDay } from '../lib'
-import { useToast } from './store'
 import Picker from '../components/Picker'
 import { go, href, nameOf, placeOf, tabName, usePage, useRoute } from '../nav'
 
@@ -310,15 +309,6 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
           {t.label}{t.count !== undefined && <span className="num ml-2 opacity-70">{t.count}</span>}
         </button>
       ))}
-    </div>
-  )
-}
-
-export function Toast() {
-  const text = useToast()
-  return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-3">
-      {text && <p className="animate-rise rounded-full bg-ink px-4 py-3 text-sm font-medium text-white shadow-raised">{text}</p>}
     </div>
   )
 }
