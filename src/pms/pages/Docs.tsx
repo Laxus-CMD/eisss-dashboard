@@ -1,7 +1,7 @@
 import { Lock, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { addDays, PAYMENT_METHODS, PAYMENT_TERMS, PRIORITIES, TODAY, type Db, type DocLine, type DocStatus, type PaymentMethod, type PaymentRequest, type PurchaseOrder, type PurchaseRequest } from '../model'
-import { canMove, docTotal, downloadCsv, journal, locked, MOVES, nextNumber, peso, poRoom, rfpFigures, signers, sum, type DocKind } from '../rules'
+import { canMove, docTotal, downloadCsv, journal, locked, MOVES, nextNumber, peso, poRoom, rfpFigures, signers, SUBMIT_WHY, submitAllowed, sum, type DocKind } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, CsvButton, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
 import { IconBtn } from './Projects'
@@ -189,7 +189,7 @@ function LinesEditor({ lines, set, db, error }: { lines: DocLine[]; set: (l: Doc
 }
 
 function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; onClose: () => void }) {
-  const { db, user } = useSession()
+  const { db, user, can } = useSession()
   const existing = id ? (kind === 'pr' ? db.prs : db.pos).find((d) => d.id === id) : undefined
   const freePrs = db.prs.filter((p) => p.status === 'Approved' && !db.pos.some((o) => o.prId === p.id && o.status !== 'Rejected'))
   const [d, setD] = useState<Record<string, unknown>>(() => existing ? { ...existing } : kind === 'pr'
@@ -199,6 +199,7 @@ function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; o
   const set = (c: Record<string, unknown>) => setD({ ...d, ...c })
   const lines = d.lines as DocLine[]
   const save = (submit: boolean) => {
+    if (submit && existing && !submitAllowed(existing.history, user.id, can)) { toast(SUBMIT_WHY); return }
     const x: Record<string, string> = {}
     if (kind === 'po' && !d.prId) x.prId = 'A purchase order is created from an approved PR.'
     if (!d.projectId) x.projectId = 'Project is required.'
@@ -266,7 +267,7 @@ function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; o
 }
 
 function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
-  const { db, user } = useSession()
+  const { db, user, can } = useSession()
   const existing = id ? db.rfps.find((d) => d.id === id) : undefined
   // A PO can be paid in parts, never past its total.
   const okPos = db.pos.filter((p) => (p.status === 'Approved' || p.status === 'Completed') && (poRoom(db, p.id, id) > 0.005 || p.id === existing?.poId))
@@ -275,6 +276,7 @@ function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
   const set = (c: Partial<typeof d>) => setD({ ...d, ...c })
   const f = rfpFigures(d)
   const save = (submit: boolean) => {
+    if (submit && existing && !submitAllowed(existing.history, user.id, can)) { toast(SUBMIT_WHY); return }
     const x: Record<string, string> = {}
     if (!d.projectId) x.projectId = 'Project is required.'
     if (!d.payee.trim()) x.payee = 'Payee is required.'

@@ -2,7 +2,7 @@ import { Plus, Receipt, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, PAYMENT_METHODS, TODAY, type Invoice, type LiqLine, type LiqStatus, type Liquidation, type Milestone, type MilestoneStatus, type PaymentMethod } from '../model'
-import { invoiceStatus, liquidationTotals, nextNumber, paidOn, peso, shortPeso, signers, sum } from '../rules'
+import { invoiceStatus, liquidationTotals, nextNumber, submitAllowed, SUBMIT_WHY, paidOn, peso, shortPeso, signers, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
@@ -71,6 +71,7 @@ function LiqSheet({ id, onClose }: { id: string; onClose: () => void }) {
   }
   const moves = Object.entries(LIQ_MOVES).filter(([, m]) => m.from.includes(l.status)).map(([a, m]) => {
     let why = can(m.perm) ? '' : `Needs the ${m.perm} permission`
+    if (!why && a === 'submit' && !submitAllowed(l.history, user.id, can)) why = SUBMIT_WHY
     if (!why && db.settings.sod && a === 'check' && (s.preparer === user.id || s.submitter === user.id)) why = 'You prepared this. Someone else must check it.'
     if (!why && db.settings.sod && a === 'approve' && (s.endorser === user.id || s.preparer === user.id || s.submitter === user.id)) why = 'You prepared or checked this. Someone else must approve it.'
     return { a, m, why }

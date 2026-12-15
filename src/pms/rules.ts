@@ -163,11 +163,19 @@ export function signers(history: { action: string; by: string }[]) {
   return { preparer: history.find((s) => s.action === 'Created')?.by ?? '', submitter: last(['Submitted']), endorser: last(['Endorsed', 'Verified', 'Checked']), editors }
 }
 
+export const SUBMIT_WHY = 'Only the person who prepared this, or a user with full access, can submit it.'
+/** A draft or a returned document is submitted by whoever prepared it, or by a user with full access. */
+export function submitAllowed(history: { action: string; by: string }[], userId: string, can: (perm: string) => boolean) {
+  const preparer = signers(history).preparer
+  return !preparer || preparer === userId || can(FULL_ACCESS)
+}
+
 /** Whether the user may take a step now, and the reason shown when not. */
 export function canMove(kind: DocKind, action: string, doc: { status: DocStatus; history: { action: string; by: string }[] }, userId: string, can: (perm: string) => boolean, sod: boolean): { ok: boolean; why?: string } {
   const m = MOVES[kind][action]!
   if (!m.from.includes(doc.status)) return { ok: false, why: `Only from ${m.from.join(' or ')}` }
   if (!can(m.perm)) return { ok: false, why: `Needs the ${m.perm} permission` }
+  if (action === 'submit' && !submitAllowed(doc.history, userId, can)) return { ok: false, why: SUBMIT_WHY }
   if (sod && m.sod) {
     const s = signers(doc.history)
     const wrote = s.preparer === userId || s.submitter === userId || s.editors.includes(userId)
