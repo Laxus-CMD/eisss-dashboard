@@ -5,8 +5,7 @@ import { PRIORITIES, TASK_STATUSES, type Task, type TaskStatus } from '../model'
 import { today } from '../clock'
 import { overlaps, phaseStatus, timelineSummary } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, Chip, day, Empty, Field, NewButton, PageHead, SearchBox, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col } from '../ui'
-import { IconBtn } from './Projects'
+import { Ask, Chip, day, Empty, Field, NewButton, PageHead, SearchBox, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, IconBtn } from '../ui'
 import Picker from '../../components/Picker'
 
 const dueText = (t: Task) => {

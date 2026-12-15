@@ -3,8 +3,7 @@ import { useRef, useState } from 'react'
 import { ACCOUNT_TYPE_ORDER, BUDGET_GROUPS, DEPARTMENT_GROUPS, type Db } from '../model'
 import { downloadCsv, peso } from '../rules'
 import { commit, toast, uid, useSession } from '../store'
-import { Ask, Chip, Empty, Field, NewButton, Note, PageHead, SearchBox, Sheet, Table, Toolbar, type Col } from '../ui'
-import { IconBtn } from './Projects'
+import { Ask, Chip, Empty, Field, NewButton, Note, PageHead, SearchBox, Sheet, Table, Toolbar, type Col, IconBtn } from '../ui'
 import Picker from '../../components/Picker'
 
 type Row = Record<string, unknown> & { id: string }

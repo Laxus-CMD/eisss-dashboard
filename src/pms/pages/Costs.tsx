@@ -5,8 +5,7 @@ import { addDays, PAYMENT_METHODS, type CostEntry, type CostLine, type PaymentMe
 import { today } from '../clock'
 import { actualsByLine, downloadCsv, entryGross, nextNumber, peso, shortPeso, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Toolbar, type Col, useDeepLink } from '../ui'
-import { IconBtn } from './Projects'
+import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Toolbar, type Col, useDeepLink, IconBtn } from '../ui'
 import { axis, ChartTip, GRID } from './chartkit'
 import Picker from '../../components/Picker'
 
