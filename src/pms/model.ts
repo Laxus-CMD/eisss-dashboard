@@ -442,7 +442,7 @@ export function sampleData() {
   const eligible = projects.filter((p) => p.status !== 'Completed').slice(0, 4)
   const materials: MaterialRequest[] = eligible.map((p, k) => ({
     id: id('mr'), number: `MR-2026-${String(11 + k).padStart(4, '0')}`, projectId: p.id, requestedBy: userOf(['Arvin', 'Paolo', 'Marco', 'Liza'][k]!), status: k < 3 ? 'Approved' : 'Pending', remarks: '', createdAt: addDays(TODAY, -20 + k * 5),
-    items: Array.from({ length: r.int(2, 3) }, () => { const it = r.pick(items); const q = r.int(10, 60); return { id: id('mi'), itemId: it.id, requested: q, approved: k < 3 ? q - r.int(0, 5) : 0, issued: k < 3 ? q - r.int(0, 8) : 0 } }),
+    items: Array.from({ length: r.int(2, 3) }, () => { const it = r.pick(items); const q = r.int(10, 60); const approved = k < 3 ? q - r.int(0, 5) : 0; const issued = k < 3 ? q - r.int(0, 8) : 0; return { id: id('mi'), itemId: it.id, requested: q, approved, issued: Math.min(approved, issued) } }),
   }))
   const usages: Usage[] = materials.filter((m) => m.status === 'Approved').flatMap((m) => m.items.slice(0, 2).map((it) => ({ id: id('use'), requestId: m.id, itemId: it.itemId, qty: Math.max(1, Math.floor(it.approved * (0.3 + r.next() * 0.5))), remarks: 'Installed on site', loggedBy: m.requestedBy, at: addDays(m.createdAt, r.int(3, 9)) })))
 

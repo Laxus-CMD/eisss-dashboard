@@ -1,13 +1,15 @@
 import { Check, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { TODAY, type MaterialItem, type MaterialRequest } from '../model'
-import { sum } from '../rules'
+import { nextNumber, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
 import { IconBtn } from './Projects'
 import Picker from '../../components/Picker'
 
 const usedOf = (db: ReturnType<typeof useSession>['db'], requestId: string, itemId: string) => sum(db.usages.filter((u) => u.requestId === requestId && u.itemId === itemId), (u) => u.qty)
+/** What can be used on a line: what was both approved and issued. */
+const usable = (i: MaterialItem) => Math.min(i.approved, i.issued)
 
 export function MaterialRequests() {
   const { db, can } = useSession()
@@ -35,7 +37,7 @@ export function MaterialRequests() {
       </Tiles>
       <Toolbar><SearchBox value={q} onChange={setQ} label="Search requests" /></Toolbar>
       <Table label="Material requests" rows={rows} cols={cols} rowKey={(m) => m.id} onOpen={(m) => setOpen(m.id)} />
-      {open && <RequestSheet id={open} onClose={() => setOpen(null)} />}
+      {open && db.materials.some((m) => m.id === open) && <RequestSheet id={open} onClose={() => setOpen(null)} />}
       {create && <RequestForm onClose={() => setCreate(false)} />}
     </div>
   )
@@ -96,12 +98,15 @@ function RequestForm({ onClose }: { onClose: () => void }) {
   const save = () => {
     const x: Record<string, string> = {}
     if (!projectId) x.project = 'Pick a project.'
-    if (items.some((i) => !i.itemId || !(i.requested > 0))) x.items = 'Every line needs an item and a quantity above zero.'
+    if (!items.length) x.items = 'Add at least one item.'
+    else if (items.some((i) => !i.itemId || !(i.requested > 0) || !Number.isInteger(i.requested))) x.items = 'Every line needs an item and a whole quantity above zero.'
+    else if (new Set(items.map((i) => i.itemId)).size < items.length) x.items = 'Each item can be on the request once. Add up the quantities on one line.'
     setE(x)
     if (Object.keys(x).length) return
     const id = uid('mr')
-    const number = `MR-2026-${String(db.materials.length + 11).padStart(4, '0')}`
-    commit({ action: 'create', type: 'Material request', refId: id, ref: number, old: null, new: { status: 'pending', items: items.length } }, (d) => { d.materials.unshift({ id, number, projectId, requestedBy: user.id, status: 'Pending', remarks, items, createdAt: TODAY }) })
+    const series = nextNumber(db, `MR-${TODAY.slice(0, 4)}`, db.materials.map((k) => k.number))
+    const number = series.number
+    commit({ action: 'create', type: 'Material request', refId: id, ref: number, old: null, new: { status: 'pending', items: items.length } }, (d) => { d.seq[series.key] = series.n; d.materials.unshift({ id, number, projectId, requestedBy: user.id, status: 'Pending', remarks, items, createdAt: TODAY }) })
     toast(`${number} sent for approval`)
     onClose()
   }
@@ -112,7 +117,7 @@ function RequestForm({ onClose }: { onClose: () => void }) {
         {items.map((it, i) => (
           <div key={it.id} className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
             <Field label="Item">{(p) => <Picker {...p} value={it.itemId} onChange={(ev) => setItems(items.map((k, j) => (j === i ? { ...k, itemId: ev.target.value } : k)))} className="input"><option value="">Select…</option>{db.items.map((x) => <option key={x.id} value={x.id}>{x.code} {x.name}</option>)}</Picker>}</Field>
-            <Field label="Qty">{(p) => <input {...p} type="number" min={1} value={it.requested} onChange={(ev) => setItems(items.map((k, j) => (j === i ? { ...k, requested: Number(ev.target.value) } : k)))} className="input num" />}</Field>
+            <Field label="Qty">{(p) => <input {...p} type="number" min={1} step={1} value={it.requested} onChange={(ev) => setItems(items.map((k, j) => (j === i ? { ...k, requested: Number(ev.target.value) } : k)))} className="input num" />}</Field>
             <IconBtn label={`Remove line ${i + 1}`} onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 size={14} /></IconBtn>
           </div>
         ))}
@@ -129,7 +134,7 @@ export function MaterialUsages() {
   const [log, setLog] = useState(false)
   const approved = db.materials.filter((m) => m.status === 'Approved')
   const rows = [...db.usages].sort((a, b) => b.at.localeCompare(a.at))
-  const open = approved.flatMap((m) => m.items.map((i) => ({ m, i, left: i.approved - usedOf(db, m.id, i.itemId) }))).filter((x) => x.left > 0)
+  const open = approved.flatMap((m) => m.items.map((i) => ({ m, i, left: usable(i) - usedOf(db, m.id, i.itemId) }))).filter((x) => x.left > 0)
   return (
     <div>
       <PageHead title="Project Material Usages" count={`${db.usages.length} usage logs`}>
@@ -137,13 +142,13 @@ export function MaterialUsages() {
       </PageHead>
       <section aria-label="Approved stock left" className="surface mb-4">
         <h2 className="card-title">Approved and not yet used</h2>
-        <p className="mb-3 text-xs text-mute">Usage can only be logged against approved quantities.</p>
+        <p className="mb-3 text-xs text-mute">Usage can only be logged against what was approved and issued.</p>
         {open.length === 0 ? <p className="text-mute">Everything approved has been used.</p> : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {open.map(({ m, i, left }) => (
               <li key={i.id}>
-                <div className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate">{nameOf.item(db, i.itemId)} <span className="num text-mute">· {m.number}</span></span><span className="num shrink-0 font-medium">{left} of {i.approved} left</span></div>
-                <div className="mt-1 h-2 rounded-full bg-side"><div className="h-full rounded-full bg-ink" style={{ width: `${((i.approved - left) / i.approved) * 100}%` }} /></div>
+                <div className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate">{nameOf.item(db, i.itemId)} <span className="num text-mute">· {m.number}</span></span><span className="num shrink-0 font-medium">{left} of {usable(i)} left</span></div>
+                <div className="mt-1 h-2 rounded-full bg-side"><div className="h-full rounded-full bg-ink" style={{ width: `${((usable(i) - left) / Math.max(1, usable(i))) * 100}%` }} /></div>
               </li>
             ))}
           </ul>
@@ -173,7 +178,7 @@ function UsageForm({ onClose, userId }: { onClose: () => void; userId: string })
   const [e, setE] = useState<Record<string, string>>({})
   const req = db.materials.find((m) => m.id === requestId)
   const line = req?.items.find((i) => i.itemId === itemId)
-  const max = line ? line.approved - usedOf(db, requestId, itemId) : 0
+  const max = line ? usable(line) - usedOf(db, requestId, itemId) : 0
   if (!approved.length) return <Sheet open title="Log usage" onClose={onClose}><Empty>No approved request is open for usage.</Empty></Sheet>
   return (
     <Sheet open title="Log usage" onClose={onClose} footer={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn-main" onClick={() => {
@@ -181,7 +186,7 @@ function UsageForm({ onClose, userId }: { onClose: () => void; userId: string })
       const n = Number(qty)
       if (!itemId) x.item = 'Pick an item.'
       if (!(n > 0) || !Number.isInteger(n)) x.qty = 'Enter a whole quantity above zero.'
-      else if (n > max) x.qty = `Only ${max} approved units are left.`
+      else if (n > max) x.qty = `Only ${max} issued units are left.`
       setE(x)
       if (Object.keys(x).length) return
       const id = uid('use')
