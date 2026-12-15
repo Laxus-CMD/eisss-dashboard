@@ -2,6 +2,7 @@ import { CornerDownLeft, FileText, Laptop, Moon, Plus, Search, Sun, type LucideI
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent } from 'react'
 import { cn } from '../lib'
 import { href, nameOf, PAGES } from '../nav'
+import { canOpen } from '../pms/access'
 import { useSession } from '../pms/store'
 import { setTheme } from '../theme'
 
@@ -46,16 +47,16 @@ export default function CommandMenu() {
       { id: 't-dark', label: 'Dark theme', icon: Moon, run: () => setTheme('dark') },
       { id: 't-system', label: 'Match device theme', icon: Laptop, run: () => setTheme('system') },
     ].map((t) => ({ ...t, group: 'Actions' as const }))
-    const pages: Item[] = PAGES.map((p) => ({ id: `p-${p.label}`, group: 'Pages', label: nameOf(p.label), hint: p.section, icon: p.icon, to: href(p.label) }))
+    const pages: Item[] = PAGES.filter((p) => canOpen(p.label, can)).map((p) => ({ id: `p-${p.label}`, group: 'Pages', label: nameOf(p.label), hint: p.section, icon: p.icon, to: href(p.label) }))
     const project = (id: string) => db.projects.find((p) => p.id === id)
-    const rec = (id: string, label: string, hint: string, page: string, ref: string): Item => ({ id, group: 'Records', label, hint, icon: FileText, to: at(page, `open=${ref}`) })
+    const rec = (id: string, label: string, hint: string, page: string, ref: string): Item[] => (!canOpen(page, can) ? [] : [{ id, group: 'Records', label, hint, icon: FileText, to: at(page, `open=${ref}`) }])
     const records: Item[] = [
-      ...db.projects.filter((p) => !p.archived).map((p) => rec(`r-${p.id}`, `${p.woNumber} · ${p.name}`, 'Project', 'Add/Edit Projects', p.id)),
-      ...db.prs.map((d) => rec(`r-${d.id}`, `${d.number} · ${d.purpose}`, 'Purchase requisition', 'Purchase Requisitions', d.id)),
-      ...db.pos.map((d) => rec(`r-${d.id}`, `${d.number} · ${project(d.projectId)?.name ?? ''}`, 'Purchase order', 'Purchase Orders', d.id)),
-      ...db.rfps.map((d) => rec(`r-${d.id}`, `${d.number} · ${d.payee}`, 'Request for payment', 'Request for Payment', d.id)),
-      ...db.entries.map((e) => rec(`r-${e.id}`, `${e.number} · ${project(e.projectId)?.name ?? ''}`, 'Cost entry', 'Cost Entries', e.id)),
-      ...db.materials.map((m) => rec(`r-${m.id}`, `${m.number} · ${project(m.projectId)?.name ?? ''}`, 'Material request', 'Material Requests', m.id)),
+      ...db.projects.filter((p) => !p.archived).flatMap((p) => rec(`r-${p.id}`, `${p.woNumber} · ${p.name}`, 'Project', 'Add/Edit Projects', p.id)),
+      ...db.prs.flatMap((d) => rec(`r-${d.id}`, `${d.number} · ${d.purpose}`, 'Purchase requisition', 'Purchase Requisitions', d.id)),
+      ...db.pos.flatMap((d) => rec(`r-${d.id}`, `${d.number} · ${project(d.projectId)?.name ?? ''}`, 'Purchase order', 'Purchase Orders', d.id)),
+      ...db.rfps.flatMap((d) => rec(`r-${d.id}`, `${d.number} · ${d.payee}`, 'Request for payment', 'Request for Payment', d.id)),
+      ...db.entries.flatMap((e) => rec(`r-${e.id}`, `${e.number} · ${project(e.projectId)?.name ?? ''}`, 'Cost entry', 'Cost Entries', e.id)),
+      ...db.materials.flatMap((m) => rec(`r-${m.id}`, `${m.number} · ${project(m.projectId)?.name ?? ''}`, 'Material request', 'Material Requests', m.id)),
     ]
     return [...actions, ...pages, ...theme, ...records]
   }, [db, can])

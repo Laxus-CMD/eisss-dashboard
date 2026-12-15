@@ -4,6 +4,8 @@ import Toast from './components/Toast'
 import Dashboard from './components/Dashboard'
 import Sidebar from './components/Sidebar'
 import { nameOf, usePage } from './nav'
+import { canOpen } from './pms/access'
+import { useSession } from './pms/store'
 
 // Loaded when opened, because the chart library is large.
 const Territories = lazy(() => import('./components/territories/Territories'))
@@ -32,10 +34,20 @@ class PageError extends Component<{ children: ReactNode }, { error: Error | null
   }
 }
 
+/** A page this role cannot open. The menu and search hide it, so this shows only for an old link or bookmark. */
+const NoAccess = ({ page }: { page: string }) => (
+  <div className="surface mx-auto mt-16 max-w-md text-center">
+    <h1 className="text-xl font-semibold">You don't have access to {nameOf(page)}</h1>
+    <p className="mt-2 text-mute">Your role does not include this page. Ask an admin if you need it, or switch the sample user in Preferences.</p>
+    <a className="btn-main mt-6 inline-flex" href="#/">Dashboard</a>
+  </div>
+)
+
 const Loading = ({ page }: { page: string }) => <p role="status" className="py-16 text-center text-mute">Opening {nameOf(page)}</p>
 
 export default function App() {
   const page = usePage()
+  const { can } = useSession()
   useEffect(() => {
     document.title = `${nameOf(page)} · EISSS`
     window.scrollTo(0, 0)
@@ -45,7 +57,7 @@ export default function App() {
       <Sidebar />
       <main key={page} className="min-w-0 max-w-[1320px] flex-1 p-4 lg:py-8 lg:pl-4 lg:pr-8">
         <PageError>
-          {page === 'Dashboard' ? <Dashboard /> : (
+          {!canOpen(page, can) ? <NoAccess page={page} /> : page === 'Dashboard' ? <Dashboard /> : (
             <Suspense fallback={<Loading page={page} />}>
               {page === 'Territories' ? <Territories /> : <Pms page={page} />}
             </Suspense>
