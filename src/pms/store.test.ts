@@ -132,3 +132,17 @@ describe('two tabs', () => {
     expect(final.projects[2].name).toBe('Tab B')
   })
 })
+
+describe('lookups by id', () => {
+  it('builds an index once per table and rebuilds it after a change', async () => {
+    const { byId, commit, getDb, nameOf } = await freshStore()
+    const before = getDb().projects
+    expect(byId(before)).toBe(byId(before))
+    const p = before[0]!
+    expect(nameOf.project(getDb(), p.id)).toBe(p.name)
+    commit(null, (d) => { d.projects[0]!.name = 'Indexed' })
+    expect(byId(getDb().projects)).not.toBe(byId(before))
+    expect(nameOf.project(getDb(), p.id)).toBe('Indexed')
+    expect(nameOf.project(getDb(), 'missing')).toBe('—')
+  })
+})
