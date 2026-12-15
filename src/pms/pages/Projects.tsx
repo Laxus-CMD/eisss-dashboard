@@ -22,7 +22,7 @@ export default function Projects() {
   const [cls, setCls] = useState<'' | Project['classification']>('')
   const [open, setOpen] = useState<{ mode: Mode; id?: string } | null>(null)
   const [del, setDel] = useState<Project | null>(null)
-  useDeepLink({ new: () => can('projects.create') && setOpen({ mode: 'create' }), open: (id) => setOpen({ mode: 'view', id }) })
+  useDeepLink({ new: () => can('projects.create') && setOpen({ mode: 'create' }), open: (id) => (db.projects.some((p) => p.id === id) ? setOpen({ mode: 'view', id }) : toast('That project no longer exists.')) })
   const actuals = useMemo(() => actualsByLine(db), [db])
 
   const live = db.projects.filter((p) => !p.archived)
@@ -67,7 +67,7 @@ export default function Projects() {
       </Toolbar>
       <Table label="Projects" rows={rows} cols={cols} rowKey={(p) => p.id} />
 
-      {open && <Wizard key={`${open.mode}-${open.id ?? 'new'}`} mode={open.mode} id={open.id} onClose={() => setOpen(null)} onMode={(m) => setOpen({ ...open, mode: m })} />}
+      {open && (open.mode === 'create' || db.projects.some((p) => p.id === open.id)) && <Wizard key={`${open.mode}-${open.id ?? 'new'}`} mode={open.mode} id={open.id} onClose={() => setOpen(null)} onMode={(m) => setOpen({ ...open, mode: m })} />}
       <Ask
         open={!!del}
         title={blockers.length ? 'This project cannot be deleted' : `Delete ${del?.woNumber}?`}
@@ -125,8 +125,10 @@ function Wizard({ mode, id, onClose, onMode }: { mode: Mode; id?: string; onClos
       })
       toast(`${wo.number} created`)
     } else if (existing) {
-      const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => typeof v !== 'object' && (existing as unknown as Record<string, unknown>)[k] !== v))
-      commit({ action: 'update', type: 'Project', refId: existing.id, ref: existing.woNumber, old: Object.fromEntries(Object.keys(changed).map((k) => [k, (existing as unknown as Record<string, unknown>)[k]])), new: { ...changed, total_budget: total } }, (x) => {
+      const before = existing as unknown as Record<string, unknown>
+      const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => (typeof v === 'object' ? JSON.stringify(v) !== JSON.stringify(before[k]) : before[k] !== v)))
+      const shown = (p: Record<string, unknown>) => Object.fromEntries(Object.keys(changed).map((k) => [k, k === 'budgets' ? (p.budgets as Project['budgets']).map((b) => `${nameOf.category(db, b.categoryId)} ${b.amount}`) : k === 'phases' ? (p.phases as Project['phases']).map((ph) => `${nameOf.phase(ph.phaseId)} ${ph.plannedStart}..${ph.plannedEnd} actual ${ph.actualStart || '-'}..${ph.actualEnd || '-'}`) : p[k]]))
+      commit({ action: 'update', type: 'Project', refId: existing.id, ref: existing.woNumber, old: { ...shown(before), total_budget: sum(existing.budgets, (b) => b.amount) }, new: { ...shown(d as unknown as Record<string, unknown>), total_budget: total } }, (x) => {
         const i = x.projects.findIndex((p) => p.id === existing.id)
         x.projects[i] = { ...x.projects[i]!, ...(d as Project), closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' }
       })
@@ -461,7 +463,9 @@ function StepBudget({ d, set, e, db, view, projectId }: StepProps & { view: bool
                         <span className="flex items-center gap-1">
                           <span className="num font-medium">{peso(b.amount)}</span>
                           {!view && <IconBtn label="Change amount" onClick={() => setEditing({ id: b.id, value: String(b.amount), error: '' })}><Pencil size={14} /></IconBtn>}
-                          {!view && <IconBtn label="Remove line" onClick={() => set({ budgets: d.budgets.filter((x) => x.id !== b.id) })}><Trash2 size={14} /></IconBtn>}
+                          {!view && (db.entries.some((x) => x.budgetId === b.id)
+                            ? <span className="text-xs text-mute" title="It has cost entries">In use</span>
+                            : <IconBtn label="Remove line" onClick={() => set({ budgets: d.budgets.filter((x) => x.id !== b.id) })}><Trash2 size={14} /></IconBtn>)}
                         </span>
                       )}
                     </li>

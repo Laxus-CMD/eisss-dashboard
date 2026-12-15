@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Invoice, type Liquidation, type Phase, type User } from './model'
-import { budgetHealth, canMove, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
+import { budgetHealth, budgetLinesRemovedInUse, canMove, projectChildren, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
 
 describe('timeline math', () => {
   it('counts both ends of a span', () => {
@@ -191,5 +191,27 @@ describe('segregation of duties with edits', () => {
     const history = [{ action: 'Created', by: 'ann' }, { action: 'Edited', by: 'ben' }, { action: 'Submitted', by: 'ann' }]
     expect(canMove('pr', 'endorse', { status: 'Pending Endorsement', history }, 'ben', () => true, true).ok).toBe(false)
     expect(canMove('pr', 'approve', { status: 'Pending Approval', history: [...history, { action: 'Endorsed', by: 'cat' }] }, 'ben', () => true, true).ok).toBe(false)
+  })
+})
+
+describe('project integrity', () => {
+  it('will not drop a budget line that has cost entries', () => {
+    const db = sampleData()
+    const e = db.entries[0]!
+    const p = db.projects.find((x) => x.id === e.projectId)!
+    const draft = { ...structuredClone(p), budgets: p.budgets.filter((b) => b.id !== e.budgetId) } as unknown as Draft
+    expect(budgetLinesRemovedInUse(db, p.id, draft.budgets)).toEqual([e.budgetId])
+    expect(validateStep(4, draft, db).budgets).toMatch(/cost entries/)
+    expect(budgetLinesRemovedInUse(db, p.id, p.budgets)).toEqual([])
+  })
+  it('counts every kind of record that points at a project', () => {
+    const db = sampleData()
+    const po = db.pos[0]!
+    expect(projectChildren(db, po.projectId)['purchase orders']).toBeGreaterThan(0)
+    expect(Object.keys(projectChildren(db, 'x'))).toEqual(expect.arrayContaining(['payment requests', 'liquidations', 'material requests']))
+  })
+  it('keeps the first error for a phase field', () => {
+    const d = { kickoff: '2026-05-01', phases: [{ phaseId: 'ph1', plannedStart: '2026-04-01', plannedEnd: '', actualStart: '', actualEnd: '' }], status: 'Planned', priority: 'Low', classification: 'Internal' } as unknown as Draft
+    expect(validateStep(3, d, sampleData())['phase.0.plannedStart']).toBe('Planned start and end are required.')
   })
 })
