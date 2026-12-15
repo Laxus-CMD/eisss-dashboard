@@ -6,7 +6,13 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- changelog: Record ci and fix commits scoped to the changelog (#2) (619fbdc)
+
+### Maintenance
+
+- changelog: Record every change in a changelog and version log (#1) (73ee5d6)
 
 ## [0.2.0] - 2026-12-15
 
