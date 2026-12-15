@@ -15,17 +15,17 @@ const WORD = { critical: 'Critical', high: 'High', normal: 'Normal' }
 const row = 'flex items-center gap-4 rounded-box px-3 py-3 transition-colors hover:bg-paper'
 
 /** What needs someone, worst first. Each row is one link. The icon says what it is, its color how bad. */
-export function NeedsList({ title, list, show = 5, className }: { title: string; list: Attention[]; show?: number; className?: string }) {
+export function NeedsList({ title, list, show = 5, quiet, className }: { title: string; list: Attention[]; show?: number; quiet?: boolean; className?: string }) {
   const [all, setAll] = useState(false)
   const toggle = list.length > show && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="ctl -mr-2 rounded-full px-3 text-sm text-mute transition-colors hover:bg-side hover:text-ink">{all ? 'See less' : 'See all'}</button>
   return (
-    <Card title={title} icon={BellRing} count={list.length || undefined} className={className} action={toggle}>
+    <Card title={title} icon={quiet ? undefined : BellRing} count={list.length || undefined} className={className} action={toggle}>
       {list.length === 0 ? <p className="text-mute">Nothing needs you.</p> : (
         <ul className={cn('-mx-3 -mb-2', all ? 'max-h-[32rem] overflow-y-auto' : 'flex flex-1 flex-col justify-around')}>
           {(all ? list : topOf(list, show)).map((a, i) => (
             <li key={a.key} className={cn(!all && i >= 3 && 'max-md:hidden')}>
               <a href={a.to} className={row}>
-                <IconTile icon={ICON[a.kind]} tone={TONE[a.severity]} label={WORD[a.severity]} />
+                <IconTile icon={ICON[a.kind]} tone={quiet ? 'plain' : TONE[a.severity]} label={WORD[a.severity]} className={cn(quiet && a.severity === 'critical' && 'text-late')} />
                 <span className="min-w-0 flex-1"><span className="block truncate font-medium">{a.title}</span><span className="block truncate text-xs text-mute">{a.detail}</span></span>
               </a>
             </li>
@@ -41,7 +41,7 @@ const KIND: Record<Due['kind'], { icon: LucideIcon; color: string }> = {
 }
 
 /** Dated work: a line with a mark on each day, then the next few items. Bigger marks carry more money. */
-export function Upcoming({ items, days, show = 6, link, className }: { items: Due[]; days: number; show?: number; link?: { to: string; text: string }; className?: string }) {
+export function Upcoming({ items, days, show = 6, link, quiet, className }: { items: Due[]; days: number; show?: number; quiet?: boolean; link?: { to: string; text: string }; className?: string }) {
   const [pick, setPick] = useState('')
   const start = today()
   const strip = Array.from({ length: days + 1 }, (_, i) => { const date = addDays(start, i); return { date, items: items.filter((x) => x.date === date) } })
@@ -50,9 +50,10 @@ export function Upcoming({ items, days, show = 6, link, className }: { items: Du
   // As tall as the busiest day needs, and never too small to tap.
   const height = Math.max(44, 12 + 22 * Math.max(...strip.map((d) => Math.min(3, d.items.length))))
   const list = pick ? items.filter((x) => x.date === pick) : items.slice(0, show)
+  const color = (x: Due) => (quiet ? HUE.plain : KIND[x.kind].color)
   const name = (d: string, i: number) => (i === 0 ? 'Today' : d.endsWith('-01') ? formatDay(d, { month: 'short', day: 'numeric' }) : String(Number(d.slice(8))))
   return (
-    <Card title="Upcoming" icon={CalendarDays} count={`${days} days`} link={link} className={className}>
+    <Card title="Upcoming" icon={quiet ? undefined : CalendarDays} count={`${days} days`} link={link} className={className}>
       {items.length === 0 ? <p className="text-mute">Nothing due in the next {days} days.</p> : (
         <>
           <ol aria-label="Pick a day" className="flex">
@@ -62,7 +63,7 @@ export function Upcoming({ items, days, show = 6, link, className }: { items: Du
                 <li key={d.date} className="min-w-0 flex-1">
                   <button type="button" title={label} aria-label={label} aria-pressed={pick === d.date} disabled={!d.items.length} onClick={() => setPick(pick === d.date ? '' : d.date)}
                     style={{ height }} className={cn('flex w-full flex-col items-center justify-end gap-1 rounded-t-mark border-b border-line pb-2 transition-colors enabled:hover:bg-paper', pick === d.date && 'bg-side')}>
-                    {d.items.slice(0, 3).map((x) => <span key={x.key} aria-hidden className="shrink-0 rounded-full" style={{ width: size(x), height: size(x), background: KIND[x.kind].color }} />)}
+                    {d.items.slice(0, 3).map((x) => <span key={x.key} aria-hidden className="shrink-0 rounded-full" style={{ width: size(x), height: size(x), background: color(x) }} />)}
                   </button>
                   <span aria-hidden className="num relative block h-6 text-xs text-mute">
                     {(i % 7 === 0 || days <= 14) && <span className={cn('absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap', i === 0 && 'font-semibold text-ink', days <= 14 && i % 2 === 1 && 'max-md:hidden')}>{name(d.date, i)}</span>}
@@ -82,7 +83,7 @@ export function Upcoming({ items, days, show = 6, link, className }: { items: Du
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{x.title}</span>
-                      <span className="flex items-center gap-1 text-xs text-mute"><Icon size={12} aria-label={x.kind} className="shrink-0" style={{ color: KIND[x.kind].color }} /><span className="truncate">{x.sub}</span></span>
+                      <span className="flex items-center gap-1 text-xs text-mute"><Icon size={12} aria-label={x.kind} className="shrink-0" style={quiet ? undefined : { color: color(x) }} /><span className="truncate">{x.sub}</span></span>
                     </span>
                     {x.amount !== undefined && <span className="num shrink-0 font-medium" title={peso(x.amount)}>{shortPeso(x.amount)}</span>}
                   </a>
