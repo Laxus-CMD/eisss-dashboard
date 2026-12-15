@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Invoice, type Liquidation, type Phase, type User } from './model'
-import { budgetHealth, canMove, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
+import { budgetHealth, canMove, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
 
 describe('timeline math', () => {
   it('counts both ends of a span', () => {
@@ -81,7 +81,7 @@ describe('segregation of duties', () => {
   const all = () => true
   const created = [{ action: 'Created', by: 'ann' }, { action: 'Submitted', by: 'ann' }]
   it('reads who prepared, submitted and endorsed', () => {
-    expect(signers([...created, { action: 'Endorsed', by: 'ben' }])).toEqual({ preparer: 'ann', submitter: 'ann', endorser: 'ben' })
+    expect(signers([...created, { action: 'Endorsed', by: 'ben' }])).toEqual({ preparer: 'ann', submitter: 'ann', endorser: 'ben', editors: [] })
   })
   it('stops the preparer from endorsing', () => {
     expect(canMove('pr', 'endorse', doc('Pending Endorsement', created), 'ann', all, true).ok).toBe(false)
@@ -157,5 +157,39 @@ describe('users and roles', () => {
     expect(userManageBlocked(db, false, admin)).toMatch(/full access/)
     expect(userManageBlocked(db, true, admin)).toBe('')
     expect(userManageBlocked(db, false, other)).toBe('')
+  })
+})
+
+describe('payment requests against a purchase order', () => {
+  it('leaves only what other live requests have not claimed', () => {
+    const db = sampleData()
+    const po = db.pos[0]!
+    po.lines = [{ id: 'l', itemId: 'i', description: '', qty: 2, unitPrice: 50_000, costCenterId: 'c' }]
+    db.rfps = []
+    expect(poRoom(db, po.id)).toBe(100_000)
+    const rfp = (id: string, invoiceAmount: number, status: string) => ({ id, poId: po.id, invoiceAmount, status }) as never
+    db.rfps.push(rfp('a', 60_000, 'Approved'), rfp('b', 30_000, 'Draft'), rfp('c', 99_000, 'Rejected'))
+    expect(poRoom(db, po.id)).toBe(10_000)
+    expect(poRoom(db, po.id, 'b')).toBe(40_000)
+    expect(poRoom(db, 'missing')).toBe(0)
+  })
+})
+
+describe('document numbers', () => {
+  it('counts on from the highest number given, even after a delete', () => {
+    const db = sampleData()
+    db.seq = {}
+    expect(nextNumber(db, 'PR-2026', ['PR-2026-0007', 'PR-2026-0042', 'PR-2025-0099', 'XX']).number).toBe('PR-2026-0043')
+    db.seq['PR-2026'] = 50
+    expect(nextNumber(db, 'PR-2026', ['PR-2026-0042'])).toEqual({ key: 'PR-2026', n: 51, number: 'PR-2026-0051' })
+    expect(nextNumber(db, 'CE', [], 4).number).toBe('CE-0001')
+  })
+})
+
+describe('segregation of duties with edits', () => {
+  it('treats someone who edited the document as a preparer', () => {
+    const history = [{ action: 'Created', by: 'ann' }, { action: 'Edited', by: 'ben' }, { action: 'Submitted', by: 'ann' }]
+    expect(canMove('pr', 'endorse', { status: 'Pending Endorsement', history }, 'ben', () => true, true).ok).toBe(false)
+    expect(canMove('pr', 'approve', { status: 'Pending Approval', history: [...history, { action: 'Endorsed', by: 'cat' }] }, 'ben', () => true, true).ok).toBe(false)
   })
 })

@@ -1,9 +1,9 @@
 import { Lock, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { addDays, PAYMENT_METHODS, PAYMENT_TERMS, PRIORITIES, TODAY, type Db, type DocLine, type DocStatus, type PaymentMethod, type PaymentRequest, type PurchaseOrder, type PurchaseRequest } from '../model'
-import { canMove, docTotal, downloadCsv, journal, locked, MOVES, peso, rfpFigures, signers, sum, type DocKind } from '../rules'
+import { canMove, docTotal, downloadCsv, journal, locked, MOVES, nextNumber, peso, poRoom, rfpFigures, signers, sum, type DocKind } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, CsvButton, day, Dl, Empty, Field, History, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
+import { Ask, CsvButton, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
 import { IconBtn } from './Projects'
 import Picker from '../../components/Picker'
 
@@ -174,7 +174,7 @@ function LinesEditor({ lines, set, db, error }: { lines: DocLine[]; set: (l: Doc
             <Field label="Item">{(p) => <Picker {...p} value={l.itemId} onChange={(e) => { const it = db.items.find((x) => x.id === e.target.value); up(i, { itemId: e.target.value, description: it?.name ?? '', unitPrice: it?.unitPrice ?? l.unitPrice }) }} className="input"><option value="">Select…</option>{db.items.map((it) => <option key={it.id} value={it.id}>{it.code} {it.name}</option>)}</Picker>}</Field>
             <Field label="Cost center">{(p) => <Picker {...p} value={l.costCenterId} onChange={(e) => up(i, { costCenterId: e.target.value })} className="input"><option value="">Select…</option>{db.costCenters.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</Picker>}</Field>
             <Field label="Qty">{(p) => <input {...p} type="number" min={1} value={l.qty || ''} onChange={(e) => up(i, { qty: Number(e.target.value) })} className="input num" />}</Field>
-            <Field label="Unit price">{(p) => <input {...p} inputMode="decimal" value={l.unitPrice || ''} onChange={(e) => up(i, { unitPrice: Number(e.target.value) || 0 })} className="input num" />}</Field>
+            <Field label="Unit price">{(p) => <MoneyInput {...p} value={l.unitPrice} onChange={(n) => up(i, { unitPrice: n })} />}</Field>
             <IconBtn label={`Remove item ${i + 1}`} onClick={() => set(lines.filter((_, k) => k !== i))}><Trash2 size={14} /></IconBtn>
           </div>
         ))}
@@ -207,14 +207,19 @@ function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; o
     if (kind === 'pr' && String(d.required) < String(d.requested)) x.required = 'Date required cannot be before the date requested.'
     if (!lines.length) x.lines = 'Add at least one item.'
     else if (lines.some((l) => !l.itemId || l.qty <= 0 || !l.costCenterId)) x.lines = 'Every item needs an item, a cost center and a quantity above zero.'
+    const pr = kind === 'po' ? db.prs.find((k) => k.id === d.prId) : undefined
+    if (pr && !x.lines && docTotal(lines) > docTotal(pr.lines) + 0.005) x.lines = `The order total cannot be more than the approved requisition, ${peso(docTotal(pr.lines), true)}.`
     setE(x)
     if (Object.keys(x).length) return
     const list = kind === 'pr' ? 'prs' : 'pos'
-    const number = existing?.number ?? `${kind === 'pr' ? 'PR' : 'PO'}-2026-${String(db[list].length + (kind === 'pr' ? 41 : 17)).padStart(4, '0')}`
+    const series = existing ? null : nextNumber(db, `${kind === 'pr' ? 'PR' : 'PO'}-${TODAY.slice(0, 4)}`, db[list].map((k) => k.number))
+    const number = existing?.number ?? series!.number
     const docId = existing?.id ?? uid(kind)
     commit({ action: existing ? 'update' : 'create', type: META[kind].type, refId: docId, ref: number, old: existing ? { status: existing.status } : null, new: { status: submit ? 'Pending Endorsement' : existing?.status ?? 'Draft', amount: docTotal(lines) } }, (db2) => {
       const arr = db2[list] as (PurchaseRequest | PurchaseOrder)[]
+      if (series) db2.seq[series.key] = series.n
       const history = existing ? [...existing.history] : [{ action: 'Created', by: user.id, at: TODAY }]
+      if (existing && existing.createdBy !== user.id) history.push({ action: 'Edited', by: user.id, at: TODAY })
       if (submit) history.push({ action: 'Submitted', by: user.id, at: TODAY })
       const doc = { ...d, id: docId, number, status: submit ? 'Pending Endorsement' : existing?.status ?? 'Draft', createdBy: existing?.createdBy ?? user.id, history } as unknown as PurchaseRequest & PurchaseOrder
       const i = arr.findIndex((k) => k.id === docId)
@@ -235,8 +240,8 @@ function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; o
           </Field>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Project" required error={e.projectId}>{(p) => <Picker {...p} value={String(d.projectId)} onChange={(ev) => set({ projectId: ev.target.value })} className="input"><option value="">Select…</option>{projects.map((x) => <option key={x.id} value={x.id}>{x.woNumber} · {x.name}</option>)}</Picker>}</Field>
-          <Field label="Vendor" required error={e.vendorId}>{(p) => <Picker {...p} value={String(d.vendorId)} onChange={(ev) => set({ vendorId: ev.target.value })} className="input"><option value="">Select…</option>{db.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Picker>}</Field>
+          <Field label="Project" required error={e.projectId} hint={kind === 'po' ? 'From the linked PR.' : undefined}>{(p) => <Picker {...p} disabled={kind === 'po'} value={String(d.projectId)} onChange={(ev) => set({ projectId: ev.target.value })} className="input"><option value="">Select…</option>{projects.map((x) => <option key={x.id} value={x.id}>{x.woNumber} · {x.name}</option>)}</Picker>}</Field>
+          <Field label="Vendor" required error={e.vendorId} hint={kind === 'po' ? 'From the linked PR.' : undefined}>{(p) => <Picker {...p} disabled={kind === 'po'} value={String(d.vendorId)} onChange={(ev) => set({ vendorId: ev.target.value })} className="input"><option value="">Select…</option>{db.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Picker>}</Field>
           {kind === 'pr' ? (
             <>
               <Field label="Date requested">{(p) => <input {...p} type="date" value={String(d.requested)} onChange={(ev) => set({ requested: ev.target.value })} className="input" />}</Field>
@@ -263,7 +268,8 @@ function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: string; o
 function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
   const { db, user } = useSession()
   const existing = id ? db.rfps.find((d) => d.id === id) : undefined
-  const okPos = db.pos.filter((p) => p.status === 'Approved' || p.status === 'Completed')
+  // A PO can be paid in parts, never past its total.
+  const okPos = db.pos.filter((p) => (p.status === 'Approved' || p.status === 'Completed') && (poRoom(db, p.id, id) > 0.005 || p.id === existing?.poId))
   const [d, setD] = useState<Omit<PaymentRequest, 'id' | 'number' | 'status' | 'createdBy' | 'history'>>(() => existing ?? { poId: '', projectId: '', payee: '', addressTo: 'Finance Department', requested: TODAY, due: addDays(TODAY, 15), invoiceAmount: 0, ewtRate: 0.02, otherCharges: 0, method: 'Bank Transfer', description: '', siNumber: '' })
   const [e, setE] = useState<Record<string, string>>({})
   const set = (c: Partial<typeof d>) => setD({ ...d, ...c })
@@ -273,14 +279,18 @@ function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
     if (!d.projectId) x.projectId = 'Project is required.'
     if (!d.payee.trim()) x.payee = 'Payee is required.'
     if (!(d.invoiceAmount > 0)) x.invoiceAmount = 'Invoice amount must be more than zero.'
+    else if (d.poId && d.invoiceAmount > poRoom(db, d.poId, id) + 0.005) x.invoiceAmount = `Only ${peso(poRoom(db, d.poId, id), true)} is left to request on this purchase order.`
     if (d.due < d.requested) x.due = 'Due date cannot be before the request date.'
     if (!d.description.trim()) x.description = 'Description is required.'
     setE(x)
     if (Object.keys(x).length) return
-    const number = existing?.number ?? `RFP-2026-${String(db.rfps.length + 8).padStart(4, '0')}`
+    const series = existing ? null : nextNumber(db, `RFP-${TODAY.slice(0, 4)}`, db.rfps.map((k) => k.number))
+    const number = existing?.number ?? series!.number
     const docId = existing?.id ?? uid('rfp')
     commit({ action: existing ? 'update' : 'create', type: 'Request for payment', refId: docId, ref: number, old: existing ? { status: existing.status } : null, new: { status: submit ? 'Pending Endorsement' : 'Draft', amount_paid: f.payable } }, (db2) => {
+      if (series) db2.seq[series.key] = series.n
       const history = existing ? [...existing.history] : [{ action: 'Created', by: user.id, at: TODAY }]
+      if (existing && existing.createdBy !== user.id) history.push({ action: 'Edited', by: user.id, at: TODAY })
       if (submit) history.push({ action: 'Submitted', by: user.id, at: TODAY })
       const doc: PaymentRequest = { ...d, id: docId, number, status: submit ? 'Pending Endorsement' : existing?.status ?? 'Draft', createdBy: existing?.createdBy ?? user.id, history }
       const i = db2.rfps.findIndex((k) => k.id === docId)
@@ -290,13 +300,13 @@ function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
     toast(`${number} ${submit ? 'submitted' : 'saved as draft'}`)
     onClose()
   }
-  const num = (k: 'invoiceAmount' | 'otherCharges', label: string) => <Field label={label} required={k === 'invoiceAmount'} error={e[k]}>{(p) => <input {...p} inputMode="decimal" value={d[k] || ''} onChange={(ev) => set({ [k]: Number(ev.target.value) || 0 })} className="input num" />}</Field>
+  const num = (k: 'invoiceAmount' | 'otherCharges', label: string) => <Field label={label} required={k === 'invoiceAmount'} error={e[k]}>{(p) => <MoneyInput {...p} value={d[k]} onChange={(n) => set({ [k]: n })} />}</Field>
   return (
     <Sheet open wide title={existing ? `Edit ${existing.number}` : 'New request for payment'} onClose={onClose}
       footer={<><span className="num mr-auto font-semibold">Net payable {peso(f.payable, true)}</span><button type="button" className="btn" onClick={() => save(false)}>Save draft</button><button type="button" className="btn-main" onClick={() => save(true)}>Submit</button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Against purchase order" hint="Optional. Fills the payee and amount.">{(p) => <Picker {...p} value={d.poId} onChange={(ev) => { const po = db.pos.find((x) => x.id === ev.target.value); set(po ? { poId: po.id, projectId: po.projectId, payee: nameOf.vendor(db, po.vendorId), invoiceAmount: docTotal(po.lines), description: `Payment for ${po.number}` } : { poId: '' }) }} className="input"><option value="">None</option>{okPos.map((x) => <option key={x.id} value={x.id}>{x.number} · {nameOf.vendor(db, x.vendorId)}</option>)}</Picker>}</Field>
-        <Field label="Project" required error={e.projectId}>{(p) => <Picker {...p} value={d.projectId} onChange={(ev) => set({ projectId: ev.target.value })} className="input"><option value="">Select…</option>{db.projects.filter((x) => !x.archived).map((x) => <option key={x.id} value={x.id}>{x.woNumber} · {x.name}</option>)}</Picker>}</Field>
+        <Field label="Against purchase order" hint="Optional. Fills the payee and amount.">{(p) => <Picker {...p} value={d.poId} onChange={(ev) => { const po = db.pos.find((x) => x.id === ev.target.value); set(po ? { poId: po.id, projectId: po.projectId, payee: nameOf.vendor(db, po.vendorId), invoiceAmount: poRoom(db, po.id, id), description: `Payment for ${po.number}` } : { poId: '' }) }} className="input"><option value="">None</option>{okPos.map((x) => <option key={x.id} value={x.id}>{x.number} · {nameOf.vendor(db, x.vendorId)}</option>)}</Picker>}</Field>
+        <Field label="Project" required error={e.projectId} hint={d.poId ? 'From the purchase order.' : undefined}>{(p) => <Picker {...p} disabled={!!d.poId} value={d.projectId} onChange={(ev) => set({ projectId: ev.target.value })} className="input"><option value="">Select…</option>{db.projects.filter((x) => !x.archived).map((x) => <option key={x.id} value={x.id}>{x.woNumber} · {x.name}</option>)}</Picker>}</Field>
         <Field label="Payee" required error={e.payee}>{(p) => <input {...p} value={d.payee} onChange={(ev) => set({ payee: ev.target.value })} className="input" />}</Field>
         <Field label="Address to">{(p) => <input {...p} value={d.addressTo} onChange={(ev) => set({ addressTo: ev.target.value })} className="input" />}</Field>
         <Field label="Date requested">{(p) => <input {...p} type="date" value={d.requested} onChange={(ev) => set({ requested: ev.target.value })} className="input" />}</Field>

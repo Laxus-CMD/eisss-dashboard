@@ -69,6 +69,25 @@ export function invoiceStatus(inv: Invoice): InvoiceStatus {
 
 export const docTotal = (lines: DocLine[]) => sum(lines, (l) => l.qty * l.unitPrice)
 
+/** What can still be requested for payment on a purchase order: its total less every request against it that is not rejected. */
+export function poRoom(db: Db, poId: string, exceptRfpId?: string) {
+  const po = db.pos.find((p) => p.id === poId)
+  if (!po) return 0
+  return Math.round((docTotal(po.lines) - sum(db.rfps.filter((r) => r.poId === poId && r.id !== exceptRfpId && r.status !== 'Rejected'), (r) => r.invoiceAmount)) * 100) / 100
+}
+
+/**
+ * The next number in a series such as PR-2026, as PR-2026-0042. db.seq keeps the highest number given, so a number is
+ * never reused after a delete. Numbers already in the data count too, for data saved before db.seq held this series.
+ * The caller stores `n` in db.seq[key] inside the same commit.
+ */
+export function nextNumber(db: Db, key: string, existing: string[], width = 4) {
+  const re = new RegExp(`^${key.replace(/[-]/g, '\\-')}-(\\d+)$`)
+  const used = existing.reduce((m, x) => { const k = re.exec(x); return k ? Math.max(m, Number(k[1])) : m }, 0)
+  const n = Math.max(db.seq[key] ?? 0, used) + 1
+  return { key, n, number: `${key}-${String(n).padStart(width, '0')}` }
+}
+
 /** VAT is 12% inside the gross. Withholding is on the amount before VAT. */
 export function rfpFigures(r: Pick<PaymentRequest, 'invoiceAmount' | 'ewtRate' | 'otherCharges'>) {
   const net = Math.round((r.invoiceAmount / 1.12) * 100) / 100
@@ -139,7 +158,9 @@ export const MOVES: Record<DocKind, Record<string, Move>> = {
 /** Who prepared and who endorsed, read from the document's history. */
 export function signers(history: { action: string; by: string }[]) {
   const last = (a: string[]) => [...history].reverse().find((s) => a.includes(s.action))?.by ?? ''
-  return { preparer: history.find((s) => s.action === 'Created')?.by ?? '', submitter: last(['Submitted']), endorser: last(['Endorsed', 'Verified', 'Checked']) }
+  // Anyone who edited the document wrote part of it, so they count as a preparer for segregation of duties.
+  const editors = history.filter((s) => s.action === 'Edited').map((s) => s.by)
+  return { preparer: history.find((s) => s.action === 'Created')?.by ?? '', submitter: last(['Submitted']), endorser: last(['Endorsed', 'Verified', 'Checked']), editors }
 }
 
 /** Whether the user may take a step now, and the reason shown when not. */
@@ -149,9 +170,10 @@ export function canMove(kind: DocKind, action: string, doc: { status: DocStatus;
   if (!can(m.perm)) return { ok: false, why: `Needs the ${m.perm} permission` }
   if (sod && m.sod) {
     const s = signers(doc.history)
-    if (m.sod === 'preparer' && (s.preparer === userId || s.submitter === userId)) return { ok: false, why: 'You prepared this document. Someone else must endorse it.' }
+    const wrote = s.preparer === userId || s.submitter === userId || s.editors.includes(userId)
+    if (m.sod === 'preparer' && wrote) return { ok: false, why: 'You prepared this document. Someone else must endorse it.' }
     if (m.sod === 'endorser' && s.endorser === userId) return { ok: false, why: 'You endorsed this document. Someone else must approve it.' }
-    if (m.sod === 'endorser' && (s.preparer === userId || s.submitter === userId)) return { ok: false, why: 'You prepared this document. Someone else must approve it.' }
+    if (m.sod === 'endorser' && wrote) return { ok: false, why: 'You prepared this document. Someone else must approve it.' }
   }
   return { ok: true }
 }
