@@ -11,6 +11,7 @@ import { attention, commitments, topOf } from './components/dashboard/work'
 import { href, PAGES } from './nav'
 import { canOpen } from './pms/access'
 import { setToday, today } from './pms/clock'
+import { currentStage } from './pms/health'
 import { getDb, switchUser } from './pms/store'
 
 const root = document.createElement('div')
@@ -67,6 +68,32 @@ describe('each role gets its own dashboard', () => {
     expect(main().querySelector('[aria-label="View"]')).toBeNull()
     expect(boxes()).toEqual(expect.arrayContaining(['Needs you', 'My projects', 'Upcoming']))
   })
+})
+
+it('My work names one stage per project and keeps its four figures on live data', async () => {
+  await dashboardAs('Project Manager')
+  const check = () => {
+    const { employeeId } = userOf('Project Manager')
+    const everyone = [...main().querySelectorAll('button')].find((b) => b.textContent === 'Everyone')!.getAttribute('aria-pressed') === 'true'
+    const m = metricsFor(getDb(), { manager: everyone ? '' : employeeId!, months: 6 })
+    expect(figure('Projects needing attention')).toBe(`${m.health.Critical + m.health['At risk']} of ${m.rows.length}`)
+    const rows = [...main().querySelectorAll('[data-stage]')]
+    expect(rows.length).toBe(Math.min(8, m.rows.length))
+    for (const row of rows) {
+      const id = new URLSearchParams(row.closest('a')!.getAttribute('href')!.split('?')[1]).get('open')
+      const stage = currentStage(getDb().projects.find((p) => p.id === id)!)
+      expect(row.textContent).toBe(`Current stage: ${stage.name}${stage.note ?? ''}`)
+    }
+    return m.rows.length
+  }
+  const mine = check()
+  for (const label of ['Projects needing attention', 'Phases complete', 'Budget used', 'To collect']) {
+    const card = main().querySelector(`[data-figure="${label}"]`)!.closest('li')!
+    expect(card.querySelector('a')!.textContent).toBe(label)
+    expect(card.querySelector('[role=img]')!.getAttribute('aria-label')).toBeTruthy()
+  }
+  await act(async () => [...main().querySelectorAll('button')].find((b) => b.textContent === 'Everyone')!.click())
+  expect(check()).toBeGreaterThan(mine)
 })
 
 it('no role is shown a link it cannot open', async () => {
