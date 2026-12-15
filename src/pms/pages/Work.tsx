@@ -185,12 +185,12 @@ export function Kanban() {
   const needle = q.trim().toLowerCase()
   const active = db.projects.filter((p) => !p.archived && p.status !== 'Completed')
   const tasks = db.tasks.filter((t) => active.some((p) => p.id === t.projectId) && (!project || t.projectId === project) && (!who || t.assigneeId === who) && (!needle || t.name.toLowerCase().includes(needle)))
-  const editable = can('projects.edit') || can('projects.view')
+  const editable = can('projects.edit')
   const drop = (status: TaskStatus) => (e: DragEvent) => {
     e.preventDefault()
     setOver(null)
     const t = db.tasks.find((k) => k.id === e.dataTransfer.getData('text/plain'))
-    if (t) moveTask(t, status)
+    if (t && editable) moveTask(t, status)
   }
   return (
     <div>
