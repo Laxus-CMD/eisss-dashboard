@@ -243,6 +243,10 @@ export function Kanban() {
 
 // ---------- Gantt ----------
 
+const LANES = 'grid grid-cols-[144px_1fr] sm:grid-cols-[220px_1fr]'
+/** Names stay in view while the dates scroll under them. */
+const PINNED = 'sticky left-0 z-[1] border-r border-line'
+
 export function Gantt() {
   const { db } = useSession()
   const [status, setStatus] = useState<'' | 'Planned' | 'In Progress' | 'Completed'>('In Progress')
@@ -273,7 +277,8 @@ export function Gantt() {
     const el = scroller.current
     if (!el || placed.current) return
     placed.current = true
-    el.scrollLeft = Math.max(0, 220 + ((el.scrollWidth - 220) * scale.at(today())) / 100 - el.clientWidth * 0.65)
+    const names = el.querySelector<HTMLElement>('[data-name]')?.offsetWidth ?? 0
+    el.scrollLeft = Math.max(0, names + ((el.scrollWidth - names) * scale.at(today())) / 100 - el.clientWidth * 0.65)
   }, [scale])
   return (
     <div>
@@ -292,24 +297,24 @@ export function Gantt() {
       {rows.length === 0 ? <Empty>No timelines match.</Empty> : (
         <div ref={scroller} className="surface relative overflow-x-auto !p-0">
           <div style={{ minWidth }}>
-            <div className="sticky top-0 z-[1] grid grid-cols-[220px_1fr] border-b border-line bg-card">
-              <div className="th">Project and phase</div>
+            <div className={cn(LANES, 'border-b border-line bg-card')}>
+              <div data-name className={cn('th bg-card', PINNED)}>Project and phase</div>
               <div className="relative h-9">{scale.months.map((m) => <span key={m.left} className="absolute top-2.5 border-l border-line pl-2 text-xs text-mute" style={{ left: `${m.left}%` }}>{m.label}</span>)}</div>
             </div>
             {rows.map((p) => {
               const s = timelineSummary(p.phases)
               return (
                 <div key={p.id} className="border-b border-line last:border-0">
-                  <div className="grid grid-cols-[220px_1fr] bg-paper/60">
-                    <div className="min-w-0 px-3 py-2"><p className="truncate font-semibold">{p.name}</p><p className="num text-xs text-mute">{p.woNumber} · {s.percent}% done</p></div>
+                  <div className={cn(LANES, 'bg-paper')}>
+                    <div data-name title={p.name} className={cn('min-w-0 bg-paper px-3 py-2', PINNED)}><p className="truncate font-semibold">{p.name}</p><p className="num text-xs text-mute">{p.woNumber} · {s.percent}% done</p></div>
                     <div className="relative">
                       {scale.months.map((m) => <span key={m.left} className="absolute inset-y-0 border-l border-line/70" style={{ left: `${m.left}%` }} />)}
                       <span className="absolute inset-y-0 w-0.5 bg-accent" style={{ left: `${scale.at(today())}%` }} />
                     </div>
                   </div>
                   {p.phases.map((ph, i) => (
-                    <div key={ph.phaseId} className="grid grid-cols-[220px_1fr] text-sm">
-                      <div className="flex min-w-0 items-center gap-2 py-2 pl-6 pr-3 text-mute"><span className="truncate">{nameOf.phase(ph.phaseId)}</span>{overlaps(p.phases, i) && <AlertTriangle size={12} className="shrink-0 text-soon" aria-label="Overlaps the previous phase" />}</div>
+                    <div key={ph.phaseId} className={cn(LANES, 'text-sm')}>
+                      <div data-name className={cn('flex min-w-0 items-center gap-2 bg-card py-2 pl-3 pr-3 text-mute sm:pl-6', PINNED)}><span className="truncate">{nameOf.phase(ph.phaseId)}</span>{overlaps(p.phases, i) && <AlertTriangle size={12} className="shrink-0 text-soon" aria-label="Overlaps the previous phase" />}</div>
                       <div className="relative" title={`${nameOf.phase(ph.phaseId)}: planned ${day(ph.plannedStart)} to ${day(ph.plannedEnd)}${ph.actualStart ? `, actual from ${day(ph.actualStart)}${ph.actualEnd ? ` to ${day(ph.actualEnd)}` : ''}` : ''}`}>
                         {scale.months.map((m) => <span key={m.left} className="absolute inset-y-0 border-l border-line/70" style={{ left: `${m.left}%` }} />)}
                         <span className="absolute inset-y-0 w-0.5 bg-accent/60" style={{ left: `${scale.at(today())}%` }} />
