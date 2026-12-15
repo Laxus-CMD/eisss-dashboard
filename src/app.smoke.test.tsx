@@ -4,6 +4,7 @@ import './test/dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { WARM, warmUp } from './test/warm'
 import App from './App'
 import { href, PAGES } from './nav'
 import { canOpen } from './pms/access'
@@ -16,9 +17,10 @@ document.body.append(root)
 const app = createRoot(root)
 
 beforeAll(async () => {
+  await warmUp()
   vi.spyOn(console, 'error').mockImplementation((...a) => { if (!String(a[0]).includes('width(0) and height(0)')) errors.push(a) })
   await act(async () => app.render(<App />))
-})
+}, WARM)
 afterAll(async () => { await act(async () => app.unmount()); vi.restoreAllMocks() })
 
 const roleNamed = (name: string) => getDb().roles.find((r) => r.name === name)!

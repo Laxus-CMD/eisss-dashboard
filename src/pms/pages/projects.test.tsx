@@ -3,6 +3,7 @@ import '../../test/dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { WARM, warmUp } from '../../test/warm'
 import App from '../../App'
 import { getDb, switchUser } from '../store'
 import { docSteps } from './docs/meta'
@@ -13,11 +14,12 @@ const app = createRoot(root)
 const rows = () => [...root.querySelectorAll<HTMLButtonElement>('button[data-id]')]
 
 beforeAll(async () => {
+  await warmUp()
   await act(async () => app.render(<App />))
   await act(async () => switchUser(getDb().users.find((u) => getDb().roles.find((r) => r.id === u.roleId)?.name === 'System Administrator')!.id))
   await act(async () => { window.location.hash = '#/add-edit-projects?view=all'; window.dispatchEvent(new HashChangeEvent('hashchange')) })
   for (let i = 0; i < 100 && !rows().length; i++) await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
-})
+}, WARM)
 afterAll(async () => { await act(async () => app.unmount()) })
 
 it('each row has its own menu, and its arrow keys stay inside it', async () => {

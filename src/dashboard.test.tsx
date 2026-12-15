@@ -4,6 +4,7 @@ import './test/dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { WARM, warmUp } from './test/warm'
 import App from './App'
 import { metricsFor } from './components/dashboard/metrics'
 import { attention, commitments, topOf } from './components/dashboard/work'
@@ -33,9 +34,10 @@ async function dashboardAs(role: string) {
 }
 
 beforeAll(async () => {
+  await warmUp()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   await act(async () => app.render(<App />))
-})
+}, WARM)
 afterEach(() => setToday())
 afterAll(async () => { await act(async () => app.unmount()); vi.restoreAllMocks() })
 
