@@ -42,8 +42,8 @@ export function VarianceReports() {
       </PageHead>
       <Tiles>
         <Tile label="Approved spend" value={shortPeso(totalA)} note={`${totalB ? Math.round((totalA / totalB) * 100) : 0}% used`} />
-        <Tile label="Over budget" value={String(rows.filter((r) => r.health === 'Over Budget').length)} tone="late" note="More than 5% over" />
-        <Tile label="Under budget" value={String(rows.filter((r) => r.health === 'Under Budget').length)} note="More than 10% headroom" />
+        <Tile label="Over budget" value={String(rows.filter((r) => r.health === 'Over Budget').length)} tone="late" note={`More than ${Math.round(-db.settings.overThreshold * 100)}% over`} />
+        <Tile label="Under budget" value={String(rows.filter((r) => r.health === 'Under Budget').length)} note={`More than ${Math.round(db.settings.underThreshold * 100)}% headroom`} />
       </Tiles>
       <Toolbar>
         <SearchBox value={q} onChange={setQ} label="Search projects" />
@@ -195,7 +195,7 @@ export function SalesReports() {
   const needle = q.trim().toLowerCase()
   const invoices = db.milestones.flatMap((m) => {
     const p = db.projects.find((x) => x.id === m.projectId)
-    return p && !p.archived ? m.invoices.filter((i) => i.stored !== 'Cancelled').map((i) => ({ i, m, p })) : []
+    return p && !p.archived ? m.invoices.filter((i) => i.stored !== 'Cancelled' && i.stored !== 'Draft').map((i) => ({ i, m, p })) : []
   }).filter((x) => (!cls || x.p.classification === cls) && (!needle || `${x.i.number} ${x.p.name} ${nameOf.customer(db, x.p.customerId)}`.toLowerCase().includes(needle)))
   const months = useMemo(() => {
     const out: { key: string; label: string; Invoiced: number; Collected: number }[] = []

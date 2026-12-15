@@ -247,9 +247,13 @@ export function Gantt() {
   const [status, setStatus] = useState<'' | 'Planned' | 'In Progress' | 'Completed'>('In Progress')
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
-  const all = db.projects.filter((p) => !p.archived)
-  const withTimeline = all.filter((p) => p.phases.length)
-  const rows = withTimeline.filter((p) => (!status || p.status === status) && (!needle || `${p.woNumber} ${p.name}`.toLowerCase().includes(needle))).sort((a, b) => a.phases[0]!.plannedStart.localeCompare(b.phases[0]!.plannedStart))
+  // Rebuilt only when the projects or the filters change, so the scale below stays put while nothing moves.
+  const { all, withTimeline, rows } = useMemo(() => {
+    const all = db.projects.filter((p) => !p.archived)
+    const withTimeline = all.filter((p) => p.phases.length)
+    const rows = withTimeline.filter((p) => (!status || p.status === status) && (!needle || `${p.woNumber} ${p.name}`.toLowerCase().includes(needle))).sort((a, b) => a.phases[0]!.plannedStart.localeCompare(b.phases[0]!.plannedStart))
+    return { all, withTimeline, rows }
+  }, [db.projects, status, needle])
   const scale = useMemo(() => {
     const dates = rows.flatMap((p) => p.phases.flatMap((ph) => [ph.plannedStart, ph.plannedEnd, ph.actualStart, ph.actualEnd])).filter(Boolean).concat(TODAY).sort()
     const first = new Date(Date.parse(dates[0]!)), last = new Date(Date.parse(dates[dates.length - 1]!))
@@ -263,10 +267,13 @@ export function Gantt() {
   const minWidth = Math.max(720, scale.span * 4)
   // Open with today in view, a little right of the middle.
   const scroller = useRef<HTMLDivElement>(null)
+  const placed = useRef(false)
   useEffect(() => {
     const el = scroller.current
-    if (el) el.scrollLeft = Math.max(0, 220 + ((el.scrollWidth - 220) * scale.at(TODAY)) / 100 - el.clientWidth * 0.65)
-  }, [scale, rows.length])
+    if (!el || placed.current) return
+    placed.current = true
+    el.scrollLeft = Math.max(0, 220 + ((el.scrollWidth - 220) * scale.at(TODAY)) / 100 - el.clientWidth * 0.65)
+  }, [scale])
   return (
     <div>
       <PageHead title="Gantt" count={`${withTimeline.length} of ${all.length} projects have a timeline`} />
