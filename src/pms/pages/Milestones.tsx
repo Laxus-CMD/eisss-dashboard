@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { CalendarClock, ChartColumn, HandCoins, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, PAYMENT_METHODS, type Invoice, type Milestone, type MilestoneStatus, type PaymentMethod } from '../model'
@@ -8,6 +8,7 @@ import { commit, nameOf, toast, uid, useSession } from '../store'
 import { day, Empty, Field, NewButton, Note, PageHead, Select, Sheet, Status, Tile, Tiles, Toolbar, useDeepLink } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
 import { Receivables } from '../../components/dashboard/panels'
+import { Card, HUE } from '../../components/Card'
 import Picker from '../../components/Picker'
 
 // ---------- Project milestones ----------
@@ -31,18 +32,16 @@ export function Milestones() {
         <NewButton onClick={() => setAsk({ kind: 'milestone' })} disabled={!can('milestones.create') || !projectId} why="Needs the milestones.create permission">New milestone</NewButton>
       </PageHead>
       <Tiles>
-        <Tile label="Outstanding" value={shortPeso(outstanding)} />
-        <Tile label="Overdue invoices" value={String(overdue.length)} tone={overdue.length ? 'late' : undefined} note={overdue.length ? shortPeso(sum(overdue, (i) => i.amount - paidOn(i))) : 'None'} />
+        <Tile icon={HandCoins} hue="billing" label="Outstanding" value={shortPeso(outstanding)} />
+        <Tile icon={CalendarClock} hue="billing" label="Overdue invoices" value={String(overdue.length)} tone={overdue.length ? 'late' : undefined} note={overdue.length ? shortPeso(sum(overdue, (i) => i.amount - paidOn(i))) : 'None'} />
       </Tiles>
       <Receivables />
       <Toolbar>
         <Select label="Project" value={projectId} onChange={(v) => setProjectId(v)} options={active.map((p) => ({ value: p.id, label: `${p.woNumber} · ${p.name}` }))} className="min-w-[260px] flex-1 sm:max-w-md" />
       </Toolbar>
       {list.length === 0 ? <Empty>No milestones for this project.</Empty> : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <section aria-label="Billing by milestone" className="surface">
-            <h2 className="card-title">Billing by milestone</h2>
-            <p className="text-xs text-mute">Due, invoiced and paid for each milestone</p>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <Card title="Billing by milestone" icon={ChartColumn} hue="billing">
             <div className="mt-2 h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={2}>
@@ -52,18 +51,18 @@ export function Milestones() {
                   <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={String(label)} rows={payload.map((p) => [String(p.name), peso(Number(p.value)), String(p.color)])} /> : null} />
                   <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
                   <Bar dataKey="Due" fill="rgb(var(--silver))" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-                  <Bar dataKey="Invoiced" fill="rgb(var(--tl2))" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-                  <Bar dataKey="Paid" fill="rgb(var(--tl1))" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+                  <Bar dataKey="Invoiced" fill={HUE.plain} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+                  <Bar dataKey="Paid" fill={HUE.billing} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </section>
-          <div className="grid gap-3">
+          </Card>
+          <div className="grid gap-5">
             {list.map((m) => {
               const inv = sum(m.invoices.filter((i) => i.stored !== 'Cancelled'), (i) => i.amount)
               const paid = sum(m.invoices, paidOn)
               return (
-                <section key={m.id} aria-label={m.name} className="surface !p-4">
+                <section key={m.id} aria-label={m.name} className="surface !p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className="font-semibold">{m.name}</h3><p className="num text-xs text-mute">Due {day(m.due)} · {peso(m.amountDue)}</p></div>
                     <span className="flex items-center gap-2">
@@ -71,8 +70,8 @@ export function Milestones() {
                     </span>
                   </div>
                   <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-side" role="img" aria-label={`Invoiced ${peso(inv)}, paid ${peso(paid)} of ${peso(m.amountDue)}`}>
-                    <div className="h-full bg-[rgb(var(--tl1))]" style={{ width: `${Math.min(100, (paid / m.amountDue) * 100)}%` }} />
-                    <div className="h-full bg-[rgb(var(--tl2))]" style={{ width: `${Math.max(0, Math.min(100, ((inv - paid) / m.amountDue) * 100))}%` }} />
+                    <div className="h-full bg-billing" style={{ width: `${Math.min(100, (paid / m.amountDue) * 100)}%` }} />
+                    <div className="h-full bg-ink" style={{ width: `${Math.max(0, Math.min(100, ((inv - paid) / m.amountDue) * 100))}%` }} />
                   </div>
                   <ul className="mt-3 grid gap-2">
                     {m.invoices.map((i) => {

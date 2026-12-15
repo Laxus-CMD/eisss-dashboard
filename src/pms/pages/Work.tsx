@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Clock, GripVertical, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { cn, daysBetween } from '../../lib'
 import { PRIORITIES, TASK_STATUSES, type Task, type TaskStatus } from '../model'
@@ -6,6 +6,8 @@ import { today } from '../clock'
 import { overlaps, phaseStatus, timelineSummary } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, Chip, day, Empty, Field, NewButton, PageHead, SearchBox, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, IconBtn } from '../ui'
+import { Card, HUE } from '../../components/Card'
+import { Meter } from '../../components/Meter'
 import Picker from '../../components/Picker'
 
 const dueText = (t: Task) => {
@@ -40,10 +42,10 @@ export function MyTasks() {
     <div>
       <PageHead title="My Tasks" count={employee ? `Assigned to ${employee.firstName} ${employee.lastName}` : 'This account has no employee record'} />
       <Tiles>
-        <Tile label="Late" value={String(open.filter(late).length)} tone={open.some(late) ? 'late' : undefined} note="Past the due date" />
-        <Tile label="Due this week" value={String(open.filter((t) => t.due >= today() && daysBetween(today(), t.due) <= 7).length)} />
+        <Tile icon={Clock} hue="projects" label="Late" value={String(open.filter(late).length)} tone={open.some(late) ? 'late' : undefined} note="Past the due date" />
+        <Tile icon={CalendarDays} hue="projects" label="Due this week" value={String(open.filter((t) => t.due >= today() && daysBetween(today(), t.due) <= 7).length)} />
       </Tiles>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div>
           <Tabs label="Task lists" value={tab} onChange={setTab} items={[{ id: 'open', label: 'To do', count: open.length }, { id: 'done', label: 'Done', count: done.length }]} />
           {!employee ? <Empty>Pick a user with an employee record under "Viewing as" to see assigned tasks.</Empty> : list.length === 0 ? <Empty>{tab === 'open' ? 'Nothing to do. Nice.' : 'Nothing finished yet.'}</Empty> : (
@@ -64,9 +66,7 @@ export function MyTasks() {
             </ul>
           )}
         </div>
-        <section aria-label="My checklist" className="surface h-fit">
-          <h2 className="card-title">My checklist</h2>
-          <p className="mb-3 text-xs text-mute">Only you see these.</p>
+        <Card title="My checklist" note="Only you see these." icon={ListChecks} hue="projects" className="h-fit">
           <form className="mb-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; commit(null, (d) => { d.personal.push({ id: uid('pt'), userId: user.id, text: text.trim(), done: false }) }); setText('') }}>
             <input aria-label="New checklist item" placeholder="Add an item" value={text} onChange={(e) => setText(e.target.value)} className="input" />
             <button type="submit" className="btn" aria-label="Add item"><Plus size={16} /></button>
@@ -83,7 +83,7 @@ export function MyTasks() {
             ))}
             {personal.length === 0 && <li className="py-3 text-center text-mute">No items.</li>}
           </ul>
-        </section>
+        </Card>
       </div>
     </div>
   )
@@ -161,8 +161,8 @@ export function ProjectTasks() {
         <Select label="Project" value={id} onChange={(v) => setId(v)} options={list.map((p) => ({ value: p.id, label: `${p.woNumber} · ${p.name}` }))} className="min-w-[260px] flex-1 sm:max-w-md" />
       </Toolbar>
       <Tiles>
-        <Tile label="Progress" value={`${tasks.length ? Math.round((doneN / tasks.length) * 100) : 0}%`} note={`${doneN} of ${tasks.length} done`}><div className="mt-2 h-2 rounded-full bg-side"><div className="h-full rounded-full bg-ink" style={{ width: `${tasks.length ? (doneN / tasks.length) * 100 : 0}%` }} /></div></Tile>
-        <Tile label="Late" value={String(tasks.filter(late).length)} tone={tasks.some(late) ? 'late' : undefined} />
+        <Tile icon={ListChecks} hue="projects" label="Progress" value={`${tasks.length ? Math.round((doneN / tasks.length) * 100) : 0}%`} note={`${doneN} of ${tasks.length} done`}><div className="mt-3"><Meter value={tasks.length ? doneN / tasks.length : 0} color={HUE.projects} label={`${doneN} of ${tasks.length} done`} /></div></Tile>
+        <Tile icon={Clock} hue="projects" label="Late" value={String(tasks.filter(late).length)} tone={tasks.some(late) ? 'late' : undefined} />
       </Tiles>
       <Table label="Tasks" rows={tasks} cols={cols} rowKey={(t) => t.id} initialSort={{ key: 'due', down: false }} empty="No tasks for this project yet." />
       {edit && <TaskForm task={edit.task} projectId={id} onClose={() => setEdit(null)} />}

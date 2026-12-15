@@ -1,10 +1,12 @@
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { Building2, ChartColumn, Clock, Filter, Grid3x3, Hourglass, TrendingUp } from 'lucide-react'
+import { useState, type ReactElement } from 'react'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { asOf } from '../../data/mockData'
 import { STAGES, TERRITORIES, type Slug, type Stage } from '../../data/salesData'
 import { cn, daysBetween, formatDay } from '../../lib'
 import { byStage, daysInStage, isSlow, monthly, pesos, reached, short, SLOW_DAYS, type Pursuit } from '../../sales'
 import { COLOR } from './PhMap'
+import { Card } from '../Card'
 
 // Theme variables, so charts follow dark mode.
 const INK = 'rgb(var(--ink))', MUTE = 'rgb(var(--mute))', LINE = 'rgb(var(--line))', CARD = 'rgb(var(--card))'
@@ -24,20 +26,6 @@ const Plot = ({ name, children }: { name: string; children: ReactElement }) => (
   </div>
 )
 
-export function Card({ title, note, action, className, children }: { title: string; note?: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className={cn('surface flex flex-col', className)}>
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <div className="min-w-0">
-          <h2 className="card-title">{title}</h2>
-          {note && <p className="text-xs text-mute">{note}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
-}
 
 const Tip = ({ title, rows }: { title: string; rows: [string, string, string?][] }) => (
   <div className="rounded-box border border-line bg-card px-3 py-2 text-xs shadow-raised">
@@ -72,10 +60,10 @@ export function MonthlyBooked({ slug, hot, onHot, month, onMonth, className }: {
   const target = data[0]!.target
   return (
     <Card
-      title="Booked sales by month"
+      title="Booked sales by month" icon={ChartColumn} hue="sales"
       note={`Dashed line: target of ${short(target)} a month. ${data[data.length - 1]!.label} is up to ${formatDay(asOf)}.`}
       className={className}
-      action={<button type="button" aria-pressed={table} onClick={() => setTable(!table)} className="ctl rounded-box border border-line px-3 text-sm font-medium transition hover:border-silver hover:bg-paper">{table ? 'Show chart' : 'Show table'}</button>}
+      action={<button type="button" aria-pressed={table} onClick={() => setTable(!table)} className="btn !rounded-full text-sm">{table ? 'Show chart' : 'Show table'}</button>}
     >
       {!slug && <Legend hot={hot} onHot={onHot} />}
       {table ? (
@@ -120,7 +108,7 @@ export function StageFunnel({ list, color, stage, onStage }: { list: Pursuit[]; 
   ]
   const top = Math.max(1, rows[0]!.count)
   return (
-    <Card title="Worktree stages" note={`How many of ${top} pursuits got this far. Pick one to filter the records.`}>
+    <Card title="Worktree stages" icon={Filter} hue="sales" note={`How many of ${top} pursuits got this far. Pick one to filter the records.`}>
       <div className="-mx-2 flex flex-1 flex-col justify-between gap-1">
         {rows.map((r, i) => (
           <button key={r.id} type="button" data-stage={r.id} aria-pressed={stage === r.id} onClick={() => onStage(r.id)} className={cn('rounded-box px-2 py-2 text-left transition duration-150 hover:bg-paper', stage === r.id && 'bg-side', stage && stage !== r.id && 'opacity-60')}>
@@ -146,7 +134,7 @@ export function Ageing({ list, color, onOpen }: { list: Pursuit[]; color: string
   const data = open.filter((p) => p.pipeline > 0).map((p) => ({ id: p.id, name: p.name, account: p.account, stage: p.stage, days: daysInStage(p), value: p.pipeline, slow: isSlow(p) }))
   const unpriced = open.length - data.length
   return (
-    <Card title="Deals that need a push" note={`Each dot is an open pursuit. Past ${SLOW_DAYS} days in one stage is slow. ${unpriced ? `${unpriced} with no value yet not shown.` : ''}`}>
+    <Card title="Deals that need a push" icon={Hourglass} hue="sales" note={`Each dot is an open pursuit. Past ${SLOW_DAYS} days in one stage is slow. ${unpriced ? `${unpriced} with no value yet not shown.` : ''}`}>
       <Plot name="ageing">
           <ScatterChart margin={{ top: 18, right: 12, bottom: 16, left: 0 }}>
             <CartesianGrid stroke={LINE} vertical={false} />
@@ -179,7 +167,7 @@ export function Ranking({ title, rows, color, picked, onPick, limit = 6 }: { tit
   const top = Math.max(1, ...rows.map((r) => r.booked + r.pipeline))
   const shown = all ? rows : rows.slice(0, limit)
   return (
-    <Card title={title} note={<span className="flex gap-4"><span className="flex items-center gap-2"><span className="size-2.5 rounded-mark bg-ink" />Booked</span><span className="flex items-center gap-2"><span className="size-2.5 rounded-mark bg-ink/30" />Pipeline</span></span>}>
+    <Card title={title} icon={Building2} hue="sales" note={<span className="flex gap-4"><span className="flex items-center gap-2"><span className="size-2.5 rounded-mark bg-ink" />Booked</span><span className="flex items-center gap-2"><span className="size-2.5 rounded-mark bg-ink/30" />Pipeline</span></span>}>
       <div className="-mx-2 grid gap-1">
         {shown.map((r) => {
           const c = r.color ?? color
@@ -208,7 +196,7 @@ export function StageGrid({ list, onPick }: { list: Pursuit[]; onPick: (t: Slug,
   const rows = TERRITORIES.map((t) => ({ t, cells: byStage(list.filter((p) => p.territory === t.slug)) }))
   const top = Math.max(1, ...rows.flatMap((r) => r.cells.map((c) => c.pipeline)))
   return (
-    <Card title="Where the pipeline sits" note="Stronger shading holds more value. Pick a cell to open its records.">
+    <Card title="Where the pipeline sits" icon={Grid3x3} hue="sales" note="Stronger shading holds more value. Pick a cell to open its records.">
       <table className="w-full flex-1 table-fixed border-separate border-spacing-1">
         <thead><tr className="text-xs text-mute"><th className="w-[19%]"><span className="sr-only">Territory</span></th>{STAGES.map((s) => <th key={s.id} scope="col" className="pb-1 font-medium">{s.label}</th>)}</tr></thead>
         <tbody>
@@ -244,7 +232,7 @@ export function ValueHistory({ p, color }: { p: Pursuit; color: string }) {
   const high = Math.max(...data.map((d) => d.sent), ordered)
   if (!sent.length) return <Card title="Value"><p className="grid flex-1 place-items-center py-10 text-mute">No estimate or offer sent yet</p></Card>
   return (
-    <Card title="Value sent to the customer" note={ordered ? `Dashed line: ${short(ordered)} ordered` : undefined}>
+    <Card title="Value sent to the customer" icon={TrendingUp} hue="sales" note={ordered ? `Dashed line: ${short(ordered)} ordered` : undefined}>
       <Plot name="value">
           <ComposedChart data={data} margin={{ top: 10, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke={LINE} />
@@ -269,7 +257,7 @@ export function StageTime({ p, color }: { p: Pursuit; color: string }) {
   const total = Math.max(1, spans.reduce((n, s) => n + s.days, 0))
   const name = (s: Stage) => STAGES.find((x) => x.id === s)!.label
   return (
-    <Card title="Time in each stage" note={`${total} days in all`}>
+    <Card title="Time in each stage" icon={Clock} hue="sales" note={`${total} days in all`}>
       <div className="flex h-8 gap-1" role="img" aria-label={spans.map((s) => `${name(s.stage)} ${s.days} days`).join(', ')}>
         {spans.filter((s) => s.days > 0).map((s, i, a) => <span key={s.stage} title={`${name(s.stage)}: ${s.days} days`} className="min-w-1.5 origin-left rounded-mark" style={{ width: `${(s.days / total) * 100}%`, background: color, opacity: 0.3 + (0.7 * (i + 1)) / a.length }} />)}
       </div>

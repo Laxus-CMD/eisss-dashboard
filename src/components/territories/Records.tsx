@@ -4,6 +4,7 @@ import { STAGES, type Stage } from '../../data/salesData'
 import { cn, formatDay } from '../../lib'
 import { bookedPos, daysInStage, isSlow, latest, pesos, sum, type Figures, type Pursuit } from '../../sales'
 import Picker from '../Picker'
+import Switch from '../Switch'
 
 export type View = 'worktree' | 'pos' | 'closed'
 export interface Filters {
@@ -89,13 +90,7 @@ export default function Records({ f, filters, set, hrefOf, onOpen }: { f: Figure
   return (
     <section id="records" aria-label="Records" className="surface scroll-mt-16 lg:scroll-mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Choose records" className="flex flex-wrap gap-1 rounded-box bg-side p-1">
-          {([['worktree', 'Worktree', worktree.length], ['pos', 'Booked POs', pos.length], ['closed', 'Won and lost', closed.length]] as const).map(([id, label, n]) => (
-            <button key={id} type="button" aria-pressed={view === id} onClick={() => set({ view: id })} className={cn('ctl rounded-box px-3 text-sm font-medium transition sm:px-3', view === id ? 'bg-card font-semibold' : 'text-mute hover:text-ink')}>
-              {label} <span className="num text-mute">{n}</span>
-            </button>
-          ))}
-        </div>
+        <Switch label="Choose records" value={view} onChange={(id) => set({ view: id })} options={[{ id: 'worktree', label: `Worktree ${worktree.length}` }, { id: 'pos', label: `Booked POs ${pos.length}` }, { id: 'closed', label: `Won and lost ${closed.length}` }]} />
         <div className="relative w-full sm:w-64">
           <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
           <input type="search" aria-label="Search records" placeholder="Search records" value={filters.q} onChange={(e) => set({ q: e.target.value })} className="ctl w-full rounded-box border border-field bg-card pl-9 pr-3 placeholder:text-mute hover:border-ink max-md:text-base" />

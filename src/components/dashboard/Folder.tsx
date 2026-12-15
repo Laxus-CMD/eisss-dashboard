@@ -14,9 +14,9 @@ function Sheet({ x, y, r, rows }: { x: number; y: number; r: number; rows: numbe
 
 /**
  * A dimensional folder: back panel with a tab, two sheets inside, a front panel lit from above.
- * `hue` names a token (f1 to f4), `mark` is the small emblem pressed into the front.
+ * `hue` names a module color, `mark` is the small emblem pressed into the front.
  */
-export default function Folder({ hue, mark, className = 'h-28' }: { hue: 'f1' | 'f2' | 'f3' | 'f4'; mark: ReactNode; className?: string }) {
+export default function Folder({ hue, mark, className = 'h-28' }: { hue: 'sales' | 'projects' | 'buying' | 'billing'; mark: ReactNode; className?: string }) {
   const id = useId().replace(/:/g, '')
   const c = (a = 1) => `rgb(var(--${hue}) / ${a})`
   return (

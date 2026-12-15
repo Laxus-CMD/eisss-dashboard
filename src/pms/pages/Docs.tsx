@@ -1,11 +1,12 @@
-import { Lock, Pencil, Printer } from 'lucide-react'
+import { Hourglass, Lock, Pencil, Printer, Undo2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { type Db, type DocStatus, type PaymentRequest, type PurchaseOrder, type PurchaseRequest } from '../model'
 import { today } from '../clock'
 import { canMove, docTotal, downloadCsv, journal, locked, MOVES, peso, rfpFigures, signers, sum, type DocKind } from '../rules'
 import { commit, nameOf, toast, useSession } from '../store'
 import { Ask, CsvButton, day, Dl, Empty, History, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
-import { amount, dated, META, party, STATUSES, type AnyDoc } from './docs/meta'
+import { amount, dated, docSteps, META, party, STATUSES, type AnyDoc } from './docs/meta'
+import Steps from '../../components/Steps'
 import { PurchaseForm, RfpForm } from './docs/Forms'
 
 export function DocList({ kind }: { kind: DocKind }) {
@@ -25,7 +26,8 @@ export function DocList({ kind }: { kind: DocKind }) {
     { key: 'date', label: 'Date', render: (d) => <span className="num whitespace-nowrap">{day(dated(kind, d))}</span>, sort: (d) => dated(kind, d) },
     { key: 'project', label: 'Project', render: (d) => <span className="block min-w-[150px]">{nameOf.project(db, d.projectId)}<span className="num block text-xs text-mute">{nameOf.wo(db, d.projectId)}</span></span>, sort: (d) => nameOf.project(db, d.projectId) },
     { key: 'party', label: kind === 'rfp' ? 'Payee' : 'Vendor', render: (d) => party(db, kind, d), sort: (d) => party(db, kind, d), hideBelow: 'md' },
-    ...(kind === 'po' ? [{ key: 'pr', label: 'Linked PR', render: (d: AnyDoc) => <span className="num">{db.prs.find((p) => p.id === (d as PurchaseOrder).prId)?.number ?? '—'}</span>, hideBelow: 'lg' as const }] : []),
+    ...(kind === 'po' ? [{ key: 'pr', label: 'Linked PR', render: (d: AnyDoc) => <span className="num">{db.prs.find((p) => p.id === (d as PurchaseOrder).prId)?.number ?? 'None'}</span>, hideBelow: '2xl' as const }] : []),
+    { key: 'way', label: 'Approval', render: (d) => <Steps steps={docSteps(kind, d.status)} className={kind === 'po' ? '!w-44' : '!w-32'} />, hideBelow: 'lg' },
     { key: 'amt', label: kind === 'rfp' ? 'Net payable' : 'Amount', align: 'right', render: (d) => peso(amount(kind, d), true), sort: (d) => amount(kind, d) },
     { key: 'status', label: 'Status', render: (d) => <span className="inline-flex items-center gap-1"><Status s={d.status} />{locked(d.status) && <Lock size={12} className="text-mute" aria-label="Locked" />}</span>, sort: (d) => STATUSES.indexOf(d.status) },
   ]
@@ -36,8 +38,8 @@ export function DocList({ kind }: { kind: DocKind }) {
         <NewButton onClick={() => setForm({})} disabled={!can(m.create)} why={`Needs the ${m.create} permission`}>New {kind === 'po' ? 'PO' : kind === 'pr' ? 'PR' : 'RFP'}</NewButton>
       </PageHead>
       <Tiles>
-        <Tile label="Waiting on someone" value={String(waiting.length)} tone={waiting.length ? 'soon' : undefined} note={peso(sum(waiting, (d) => amount(kind, d)))} />
-        <Tile label="Returned or rejected" value={String(all.filter((d) => d.status === 'Returned' || d.status === 'Rejected').length)} tone={all.some((d) => d.status === 'Returned') ? 'late' : undefined} />
+        <Tile icon={Hourglass} hue="buying" label="Waiting on someone" value={String(waiting.length)} tone={waiting.length ? 'soon' : undefined} note={peso(sum(waiting, (d) => amount(kind, d)))} />
+        <Tile icon={Undo2} hue="buying" label="Returned or rejected" value={String(all.filter((d) => d.status === 'Returned' || d.status === 'Rejected').length)} tone={all.some((d) => d.status === 'Returned') ? 'late' : undefined} />
       </Tiles>
       <Toolbar>
         <SearchBox value={q} onChange={setQ} label={`Search ${m.title.toLowerCase()}`} />

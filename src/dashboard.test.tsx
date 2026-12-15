@@ -4,6 +4,7 @@ import './test/dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { WARM, warmUp } from './test/warm'
 import App from './App'
 import { metricsFor } from './components/dashboard/metrics'
 import { attention, commitments, topOf } from './components/dashboard/work'
@@ -33,9 +34,10 @@ async function dashboardAs(role: string) {
 }
 
 beforeAll(async () => {
+  await warmUp()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   await act(async () => app.render(<App />))
-})
+}, WARM)
 afterEach(() => setToday())
 afterAll(async () => { await act(async () => app.unmount()); vi.restoreAllMocks() })
 
@@ -43,7 +45,7 @@ describe('each role gets its own dashboard', () => {
   it('full access sees the whole Overview and can switch to My work', async () => {
     await dashboardAs('System Administrator')
     expect(main().querySelector('h1')?.textContent).toBe('Overview')
-    expect(boxes()).toEqual(expect.arrayContaining(['Performance', 'Needs attention', 'Operations', 'Project health', 'Billing and collections', 'Upcoming', 'Territories']))
+    expect(boxes()).toEqual(expect.arrayContaining(['Performance', 'Needs attention', 'Pipeline by stage', 'Project health', 'Billing and collections', 'Upcoming', 'Territories']))
     const press = (name: string) => act(async () => [...main().querySelectorAll('button')].find((b) => b.textContent === name)!.click())
     await press('My work')
     expect(main().querySelector('h1')?.textContent).toBe('My work')

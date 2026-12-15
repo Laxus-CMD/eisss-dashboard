@@ -6,7 +6,7 @@ export type MenuItem = { label: string; icon?: LucideIcon; onSelect: () => void;
 
 /**
  * The "⋯" menu: secondary actions live here, so a page shows one solid button and nothing else shouts.
- * Arrows move, Escape and a click outside close it.
+ * Arrows move inside the menu only, Escape and a click outside close it.
  */
 export default function Menu({ items, label = 'More actions', className, up }: { items: MenuItem[]; label?: string; className?: string; up?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -23,8 +23,8 @@ export default function Menu({ items, label = 'More actions', className, up }: {
     const list = [...(box.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)') ?? [])]
     const at = list.indexOf(document.activeElement as HTMLButtonElement)
     if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); box.current?.querySelector<HTMLButtonElement>('button')?.focus() }
-    if (e.key === 'ArrowDown') { e.preventDefault(); list[(at + 1) % list.length]?.focus() }
-    if (e.key === 'ArrowUp') { e.preventDefault(); list[(at - 1 + list.length) % list.length]?.focus() }
+    if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); list[(at + 1) % list.length]?.focus() }
+    if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); list[(at - 1 + list.length) % list.length]?.focus() }
   }
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- arrow keys move between the buttons inside

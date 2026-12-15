@@ -3,17 +3,19 @@ import type { Slug } from '../../data/salesData'
 import { canOpen } from '../../pms/access'
 import type { Db } from '../../pms/model'
 import { byStage, figures, inTerritory, monthly, rangeOf, type Period } from '../../sales'
-import { metricsFor } from './metrics'
+import { HUE } from '../Card'
+import { metricsFor, type Metrics } from './metrics'
 import { billing } from './work'
 
 export interface Month { key: string; label: string; booked: number; target: number; billed: number; collected: number; on: boolean }
 
-/** Money moves from order to invoice to cash, so one hue steps from dark to light in that order. Checked for contrast in both themes. */
-export const SERIES = [
-  { key: 'booked', name: 'Booked', color: 'rgb(var(--ink))' },
-  { key: 'billed', name: 'Billed', color: 'rgb(var(--mute))' },
-  { key: 'collected', name: 'Collected', color: 'rgb(var(--mute) / 0.55)' },
-] as const
+/** Sales and billing come from separate records, so each gets its own view instead of sharing one scale. */
+export type Topic = 'sales' | 'billing'
+interface Series { key: 'booked' | 'billed' | 'collected'; name: string; color: string; fill: boolean }
+export const SERIES: Record<Topic, Series[]> = {
+  sales: [{ key: 'booked', name: 'Booked', color: HUE.sales, fill: true }],
+  billing: [{ key: 'collected', name: 'Collected', color: HUE.billing, fill: true }, { key: 'billed', name: 'Billed', color: HUE.plain, fill: false }],
+}
 
 /** Roles that run the business see the Overview. Everyone else lands on My work. */
 const OVERVIEW_ROLES = ['Executive- Approver', 'Executive- View']
@@ -40,3 +42,7 @@ export function overview(db: Db, period: Period, slug: Slug | null) {
 export const sections = (can: (perm: string) => boolean) => ({
   sales: canOpen('Territories', can), projects: canOpen('Add/Edit Projects', can), purchasing: canOpen('Purchase Requisitions', can), billing: canOpen('Project Milestones', can),
 })
+
+/** Project health as the parts of one whole, worst first. */
+export const healthParts = (h: Metrics['health']) => ([['Critical', 'var(--late)'], ['At risk', 'var(--soon-mark)'], ['Healthy', 'var(--good-mark)']] as const).map(([name, c]) => ({ name, color: `rgb(${c})`, value: h[name], text: String(h[name]) }))
+export const pct = (n: number) => `${Math.round(n * 100)}%`

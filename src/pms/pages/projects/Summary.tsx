@@ -2,7 +2,7 @@
 import { type ReactNode } from 'react'
 import { cn } from '../../../lib'
 import { href } from '../../../nav'
-import { pct, shortDay } from '../../../components/project/Signals'
+import { pct, PhaseDot, shortDay } from '../../../components/project/Signals'
 import { isLate, phaseName, type Facts } from '../../health'
 import { type Project } from '../../model'
 import { today } from '../../clock'
@@ -19,24 +19,24 @@ export function Summary({ p, f }: { p: Project; f: Facts }) {
     ['Budget', shortPeso(f.budget), `${shortPeso(f.spent)} spent`],
     ['Used', <span className={f.over ? 'text-late' : undefined}>{pct(f.used)}</span>, f.budgetState],
     ['Phases done', pct(f.actual), p.status === 'In Progress' ? `plan ${pct(f.plan)}` : p.status],
-    ['Next billing', f.next ? shortPeso(f.next.amountDue) : '—', f.next ? shortDay(f.next.due) : 'None open'],
+    ['Next billing', f.next ? shortPeso(f.next.amountDue) : 'None', f.next ? shortDay(f.next.due) : 'All billed or none set'],
   ]
   return (
     <div className="grid gap-6">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
         {figures.map(([k, v, n]) => (
-          <div key={k}><dt className="text-xs text-mute">{k}</dt><dd className="num text-xl font-semibold tracking-tight">{v}</dd><dd className="num text-xs text-mute">{n}</dd></div>
+          <div key={k}><dt className="text-xs text-mute">{k}</dt><dd className="num text-xl font-medium tracking-tight">{v}</dd><dd className="num text-xs text-mute">{n}</dd></div>
         ))}
       </dl>
       <section>
         <H>Phases</H>
         {p.phases.length === 0 ? <p className="text-sm text-mute">No timeline yet.</p> : (
-          <ol className="grid gap-2">
+          <ol className="grid gap-3">
             {p.phases.map((ph) => {
               const st = phaseStatus(ph), late = isLate(ph)
               return (
                 <li key={ph.phaseId} className="flex items-center gap-3 text-sm">
-                  <span aria-hidden className={cn('size-2 shrink-0 rounded-full', st === 'Completed' ? 'bg-ink' : late ? 'bg-late' : st === 'In Progress' ? 'bg-good-mark' : 'bg-line')} />
+                  <PhaseDot ph={ph} />
                   <span className="min-w-0 flex-1 truncate">{phaseName(ph)}</span>
                   <span className={cn('num shrink-0 text-xs', late ? 'text-late' : 'text-mute')}>{st === 'Completed' ? `Done ${shortDay(ph.actualEnd)}` : late ? `Was due ${shortDay(ph.plannedEnd)}` : ph.plannedEnd ? `Ends ${shortDay(ph.plannedEnd)}` : '—'}</span>
                 </li>

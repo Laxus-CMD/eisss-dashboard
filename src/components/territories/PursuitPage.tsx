@@ -1,8 +1,9 @@
-import { ArrowLeft, FileText, Flag, Package, PackageCheck, Send, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Building2, FileText, Flag, History, Package, PackageCheck, Send, X, type LucideIcon } from 'lucide-react'
 import type { Territory } from '../../data/salesData'
 import { cn, formatDay } from '../../lib'
 import { daysInStage, inTerritory, isSlow, pesos, SLOW_DAYS, sum, type Pursuit, type Step } from '../../sales'
-import { Card, StageTime, ValueHistory } from './charts'
+import { Card } from '../Card'
+import { StageTime, ValueHistory } from './charts'
 import { COLOR } from './PhMap'
 import { Chip } from './Records'
 
@@ -47,7 +48,7 @@ export default function PursuitPage({ p, t, back, hrefOf }: { p: Pursuit; t: Ter
           <StageTime p={p} color={color} />
           <ValueHistory p={p} color={color} />
           {others.length > 0 && (
-            <Card title={`More with ${p.account}`}>
+            <Card title={`More with ${p.account}`} icon={Building2} hue="sales">
               <ul className="-mx-2">
                 {others.map((o) => (
                   <li key={o.id}>
@@ -61,7 +62,7 @@ export default function PursuitPage({ p, t, back, hrefOf }: { p: Pursuit; t: Ter
             </Card>
           )}
         </div>
-        <Card title="History">
+        <Card title="History" icon={History} hue="sales">
           <ol data-history>
             {[...p.history].reverse().map((h, i, all) => {
               const Icon = ICON[h.kind]

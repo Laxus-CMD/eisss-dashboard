@@ -1,49 +1,35 @@
 // Small, quiet marks that say how a project is doing. Shared by the dashboard and the Projects page.
+import { Circle, DraftingCompass, FileText, HardHat, Power, ShieldCheck, Zap, type LucideIcon } from 'lucide-react'
 import { cn, formatDay } from '../../lib'
+import { Meter } from '../Meter'
+import { Status } from '../Pill'
+import Steps, { StepDot, type Step } from '../Steps'
 import type { Phase, Project } from '../../pms/model'
-import { isLate, phaseName, type Facts, type HealthState } from '../../pms/health'
+import { isLate, phaseName, type Facts } from '../../pms/health'
 import { phaseStatus } from '../../pms/rules'
 
 export const pct = (n: number) => `${Math.round(n * 100)}%`
 
-const DOT: Record<HealthState | 'Planned' | 'Completed', string> = { Healthy: 'bg-good-mark', 'At risk': 'bg-soon-mark', Critical: 'bg-late', Planned: 'bg-silver', Completed: 'bg-ink' }
-const WORD: Record<HealthState | 'Planned' | 'Completed', string> = { Healthy: 'Healthy', 'At risk': 'At risk', Critical: 'Critical', Planned: 'Planned', Completed: 'Done' }
-const TEXT: Record<HealthState | 'Planned' | 'Completed', string> = { Healthy: 'text-mute', 'At risk': 'text-soon', Critical: 'text-late', Planned: 'text-mute', Completed: 'text-mute' }
+/** Health for projects in progress, otherwise the status. */
+export const HealthTag = ({ p, f }: { p: Project; f: Facts }) => <Status s={f.state ?? p.status} />
 
-/** A dot and a word: health for projects in progress, otherwise the status. */
-export function HealthTag({ p, f, word = true }: { p: Project; f: Facts; word?: boolean }) {
-  const k = f.state ?? (p.status === 'Completed' ? 'Completed' : 'Planned')
-  return (
-    <span className={cn('inline-flex items-center gap-2 whitespace-nowrap text-sm', TEXT[k])} title={word ? undefined : WORD[k]}>
-      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[k])} />
-      <span className={word ? undefined : 'sr-only'}>{WORD[k]}</span>
-    </span>
-  )
+const ICON: Record<string, LucideIcon> = { ph1: DraftingCompass, ph2: HardHat, ph3: FileText, ph4: ShieldCheck, ph5: Power, ph6: Zap }
+const DONE = { Completed: 'done', 'In Progress': 'now', Planned: 'todo' } as const
+
+const step = (ph: Phase): Step => ({ key: ph.phaseId, name: phaseName(ph), icon: ICON[ph.phaseId] ?? Circle, state: isLate(ph) ? 'late' : DONE[phaseStatus(ph)] })
+
+/** Every phase in order, with an icon for the work it is. Where the project is, at a glance. */
+export function PhaseSteps({ phases, className }: { phases: Phase[]; className?: string }) {
+  return phases.length ? <Steps className={className} steps={phases.map(step)} /> : <span className={cn('text-sm text-mute', className)}>No timeline yet</span>
 }
-
-const segment = (ph: Phase) => (phaseStatus(ph) === 'Completed' ? 'bg-ink' : isLate(ph) ? 'bg-late' : phaseStatus(ph) === 'In Progress' ? 'bg-good-mark' : 'bg-line')
-const segmentWord = (ph: Phase) => (phaseStatus(ph) === 'Completed' ? 'done' : isLate(ph) ? 'late' : phaseStatus(ph) === 'In Progress' ? 'under way' : 'not started')
-
-/** One segment per phase, in order: done, under way, late or not started. Where the project is, at a glance. */
-export function PhaseStrip({ phases, className }: { phases: Phase[]; className?: string }) {
-  if (!phases.length) return <span className="text-xs text-mute">No timeline</span>
-  const label = phases.map((ph) => `${phaseName(ph)}: ${segmentWord(ph)}`).join(', ')
-  return (
-    <span role="img" aria-label={label} title={label} className={cn('flex h-2 w-full gap-px', className)}>
-      {phases.map((ph) => <span key={ph.phaseId} className={cn('h-full flex-1 first:rounded-l-full last:rounded-r-full', segment(ph))} />)}
-    </span>
-  )
-}
+export const PhaseDot = ({ ph }: { ph: Phase }) => <StepDot step={step(ph)} />
 
 /** Work done, with a tick where the plan says it should be by today. */
 export function PlanBar({ f, className }: { f: Facts; className?: string }) {
   const behind = Math.round((f.plan - f.actual) * 100)
   return (
-    <span className={cn('flex items-center gap-2', className)} title={`${pct(f.actual)} of phases done, plan ${pct(f.plan)} by today`}>
-      <span className="relative h-1 flex-1 rounded-full bg-line">
-        <span className="absolute inset-y-0 left-0 rounded-full bg-ink" style={{ width: pct(Math.min(1, f.actual)) }} />
-        <span aria-hidden className="absolute -top-1 h-3 w-px bg-mute" style={{ left: pct(Math.min(1, f.plan)) }} />
-      </span>
+    <span className={cn('flex items-center gap-3', className)} title={`${pct(f.actual)} of phases done, plan ${pct(f.plan)} by today`}>
+      <Meter value={f.actual} plan={f.plan} color="rgb(var(--projects))" label={`${pct(f.actual)} of phases done, plan ${pct(f.plan)}`} />
       <span className="num w-16 shrink-0 whitespace-nowrap text-right text-sm">{pct(f.actual)}{behind > 0 && <span className="ml-1 text-xs text-late">−{behind}</span>}</span>
     </span>
   )
@@ -52,10 +38,8 @@ export function PlanBar({ f, className }: { f: Facts; className?: string }) {
 /** Spend against budget. Turns red only when over. */
 export function BudgetBar({ f, className }: { f: Facts; className?: string }) {
   return (
-    <span className={cn('flex items-center gap-2', className)} title={`${pct(f.used)} of the budget spent`}>
-      <span className="relative h-1 flex-1 rounded-full bg-line">
-        <span className={cn('absolute inset-y-0 left-0 rounded-full', f.over ? 'bg-late' : 'bg-ink')} style={{ width: pct(Math.min(1, f.used)) }} />
-      </span>
+    <span className={cn('flex items-center gap-3', className)} title={`${pct(f.used)} of the budget spent`}>
+      <Meter value={f.used} color={f.over ? 'rgb(var(--late))' : 'rgb(var(--projects))'} label={`${pct(f.used)} of the budget spent`} />
       <span className={cn('num w-10 shrink-0 text-right text-sm', f.over && 'font-medium text-late')}>{pct(f.used)}</span>
     </span>
   )
