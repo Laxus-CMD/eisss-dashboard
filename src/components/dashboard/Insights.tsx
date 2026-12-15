@@ -5,9 +5,7 @@ import { peso, shortPeso } from '../../pms/rules'
 import { HEALTH_STATES, useMetrics, type HealthState, type Person } from './metrics'
 
 // Health is state, so it wears the status colors, each with a word beside it.
-export const STATE_FILL: Record<HealthState, string> = { Healthy: 'bg-good-mark', 'At risk': 'bg-soon-mark', Critical: 'bg-late' }
-export const STATE_TEXT: Record<HealthState, string> = { Healthy: 'text-good', 'At risk': 'text-soon', Critical: 'text-late' }
-export const STATE_CHIP: Record<HealthState, string> = { Healthy: 'bg-good-bg text-good', 'At risk': 'bg-soon-bg text-soon', Critical: 'bg-late-bg text-late' }
+const STATE_FILL: Record<HealthState, string> = { Healthy: 'bg-good-mark', 'At risk': 'bg-soon-mark', Critical: 'bg-late' }
 const STATE_RGB: Record<HealthState, string> = { Healthy: 'var(--good-mark)', 'At risk': 'var(--soon-mark)', Critical: 'var(--late)' }
 /** Money waiting for approval: the same ink, drawn as a texture so it never reads as spent. */
 const PENDING: CSSProperties = { backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--mute) / 0.7) 0 2px, transparent 2px 5px)' }
@@ -15,9 +13,9 @@ const pct = (n: number) => `${Math.round(n * 100)}%`
 
 export function Frame({ title, note, link, children, className }: { title: string; note?: ReactNode; link?: { to: string; label: string }; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cn('tray-body flex flex-col sm:p-6', className)}>
-      <div className="mb-6 flex items-start justify-between gap-3">
-        <div className="min-w-0"><h2 className="text-base font-semibold">{title}</h2>{note && <p className="text-xs text-mute">{note}</p>}</div>
+    <section aria-label={title} className={cn('surface flex flex-col', className)}>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0"><h2 className="card-title">{title}</h2>{note && <p className="text-xs text-mute">{note}</p>}</div>
         {link && <a href={link.to} className="shrink-0 text-sm text-mute hover:text-ink">{link.label}</a>}
       </div>
       {children}

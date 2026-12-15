@@ -1,3 +1,9 @@
+/** localStorage that never throws. Some browsers block it (private modes, strict cookie settings), and the app must still open. */
+export const storage = {
+  get: (key: string) => { try { return localStorage.getItem(key) } catch { return null } },
+  set: (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* blocked: the choice lasts for this visit */ } },
+}
+
 export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 const DAY = 86_400_000

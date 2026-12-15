@@ -16,11 +16,11 @@ function Sheet({ x, y, r, rows }: { x: number; y: number; r: number; rows: numbe
  * A dimensional folder: back panel with a tab, two sheets inside, a front panel lit from above.
  * `hue` names a token (f1 to f4), `mark` is the small emblem pressed into the front.
  */
-export default function Folder({ hue, mark }: { hue: 'f1' | 'f2' | 'f3' | 'f4'; mark: ReactNode }) {
+export default function Folder({ hue, mark, className = 'h-28' }: { hue: 'f1' | 'f2' | 'f3' | 'f4'; mark: ReactNode; className?: string }) {
   const id = useId().replace(/:/g, '')
   const c = (a = 1) => `rgb(var(--${hue}) / ${a})`
   return (
-    <svg viewBox="0 0 168 120" aria-hidden className="mx-auto h-28 w-auto overflow-visible">
+    <svg viewBox="0 0 168 120" aria-hidden className={`${className} w-auto shrink-0 overflow-visible`}>
       <defs>
         {/* Light from above: the front is a shade brighter at the top edge. */}
         <linearGradient id={`l${id}`} x1="0" y1="0" x2="0" y2="1">

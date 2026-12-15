@@ -2,11 +2,13 @@ import { Printer, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { cn } from '../../lib'
-import { BUDGET_GROUPS, CLASSIFICATIONS, TODAY, type Project } from '../model'
+import { BUDGET_GROUPS, CLASSIFICATIONS, type Project } from '../model'
+import { today } from '../clock'
 import { actualsByLine, budgetHealth, downloadCsv, durationDays, invoiceStatus, paidOn, peso, projectBudget, projectSpend, shortPeso, sum, timelineSummary } from '../rules'
 import { nameOf, useSession } from '../store'
 import { CsvButton, day, Empty, PageHead, SearchBox, Select, Status, Table, Tile, Tiles, Toolbar } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
+import { PortfolioPanels, WorkloadPanels } from '../../components/dashboard/panels'
 
 const PrintButton = () => <button type="button" className="btn" onClick={() => window.print()}><Printer size={15} aria-hidden />Export PDF</button>
 const pct = (n: number) => `${n > 0 ? '+' : ''}${(n * 100).toFixed(1)}%`
@@ -36,14 +38,14 @@ export function VarianceReports() {
   const gMax = Math.max(...byGroup.map((x) => Math.max(x.budget, x.actual)), 1)
   return (
     <div>
-      <PageHead title="Variance Reports" count={`Budget against approved spend · as of ${day(TODAY)}`}>
+      <PageHead title="Variance Reports" count={`Budget against approved spend · as of ${day(today())}`}>
         <CsvButton onClick={() => downloadCsv('variance.csv', ['WO#', 'Project', 'Status', 'Budget', 'Actual', 'Variance', 'Variance %', 'Health'], rows.map((r) => [r.p.woNumber, r.p.name, r.p.status, r.budget, r.actual, r.variance, (r.rate * 100).toFixed(1), r.health]))} />
         <PrintButton />
       </PageHead>
       <Tiles>
         <Tile label="Approved spend" value={shortPeso(totalA)} note={`${totalB ? Math.round((totalA / totalB) * 100) : 0}% used`} />
-        <Tile label="Over budget" value={String(rows.filter((r) => r.health === 'Over Budget').length)} tone="late" note="More than 5% over" />
-        <Tile label="Under budget" value={String(rows.filter((r) => r.health === 'Under Budget').length)} note="More than 10% headroom" />
+        <Tile label="Over budget" value={String(rows.filter((r) => r.health === 'Over Budget').length)} tone="late" note={`More than ${Math.round(-db.settings.overThreshold * 100)}% over`} />
+        <Tile label="Under budget" value={String(rows.filter((r) => r.health === 'Under Budget').length)} note={`More than ${Math.round(db.settings.underThreshold * 100)}% headroom`} />
       </Tiles>
       <Toolbar>
         <SearchBox value={q} onChange={setQ} label="Search projects" />
@@ -104,6 +106,7 @@ export function VarianceReports() {
         { key: 'rate', label: 'Headroom', align: 'right', render: (r) => pct(r.rate), sort: (r) => r.rate },
         { key: 'h', label: 'Health', render: (r) => <Status s={r.health} />, sort: (r) => r.health },
       ]} />
+      <PortfolioPanels />
     </div>
   )
 }
@@ -126,7 +129,7 @@ export function ProjectComparison() {
     const planned = p.phases.length ? durationDays(p.phases[0]!.plannedStart, p.phases[p.phases.length - 1]!.plannedEnd) : null
     const actualStart = p.phases.find((x) => x.actualStart)?.actualStart ?? ''
     const actualEnd = p.phases.every((x) => x.actualEnd) ? p.phases[p.phases.length - 1]?.actualEnd ?? '' : ''
-    return { p, budget, spent, capex: sum(p.budgets.filter((b) => b.capop === 'CapEx'), (b) => b.amount), billed: sum(inv, (i) => i.amount), collected: sum(inv, paidOn), tasks, tl, planned, actual: actualStart ? durationDays(actualStart, actualEnd || TODAY) : null }
+    return { p, budget, spent, capex: sum(p.budgets.filter((b) => b.capop === 'CapEx'), (b) => b.amount), billed: sum(inv, (i) => i.amount), collected: sum(inv, paidOn), tasks, tl, planned, actual: actualStart ? durationDays(actualStart, actualEnd || today()) : null }
   })
   const chart = facts.map((f) => ({ name: f.p.woNumber, Budget: f.budget, Spent: f.spent, Billed: f.billed, Collected: f.collected }))
   const metric: [string, (f: (typeof facts)[number]) => ReactNode][] = [
@@ -182,6 +185,7 @@ export function ProjectComparison() {
           </div>
         </>
       )}
+      <WorkloadPanels />
     </div>
   )
 }
@@ -195,11 +199,11 @@ export function SalesReports() {
   const needle = q.trim().toLowerCase()
   const invoices = db.milestones.flatMap((m) => {
     const p = db.projects.find((x) => x.id === m.projectId)
-    return p && !p.archived ? m.invoices.filter((i) => i.stored !== 'Cancelled').map((i) => ({ i, m, p })) : []
+    return p && !p.archived ? m.invoices.filter((i) => i.stored !== 'Cancelled' && i.stored !== 'Draft').map((i) => ({ i, m, p })) : []
   }).filter((x) => (!cls || x.p.classification === cls) && (!needle || `${x.i.number} ${x.p.name} ${nameOf.customer(db, x.p.customerId)}`.toLowerCase().includes(needle)))
   const months = useMemo(() => {
     const out: { key: string; label: string; Invoiced: number; Collected: number }[] = []
-    for (let k = 11; k >= 0; k--) { const d = new Date(Date.parse(TODAY)); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); out.push({ key: d.toISOString().slice(0, 7), label: d.toLocaleDateString('en-PH', { month: 'short', timeZone: 'UTC' }), Invoiced: 0, Collected: 0 }) }
+    for (let k = 11; k >= 0; k--) { const d = new Date(Date.parse(today())); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); out.push({ key: d.toISOString().slice(0, 7), label: d.toLocaleDateString('en-PH', { month: 'short', timeZone: 'UTC' }), Invoiced: 0, Collected: 0 }) }
     for (const { i } of invoices) {
       const a = out.find((m) => m.key === i.issued.slice(0, 7)); if (a) a.Invoiced += i.amount
       for (const p of i.payments) { const b = out.find((m) => m.key === p.date.slice(0, 7)); if (b) b.Collected += p.amount }
@@ -209,7 +213,7 @@ export function SalesReports() {
   const byCustomer = [...new Set(invoices.map((x) => x.p.customerId))].map((c) => ({ c, billed: sum(invoices.filter((x) => x.p.customerId === c), (x) => x.i.amount), paid: sum(invoices.filter((x) => x.p.customerId === c), (x) => paidOn(x.i)) })).sort((a, b) => b.billed - a.billed)
   const top = Math.max(...byCustomer.map((x) => x.billed), 1)
   const billed = sum(invoices, (x) => x.i.amount), paid = sum(invoices, (x) => paidOn(x.i))
-  const overdue = invoices.filter((x) => x.i.due < TODAY && paidOn(x.i) < x.i.amount)
+  const overdue = invoices.filter((x) => x.i.due < today() && paidOn(x.i) < x.i.amount)
   return (
     <div>
       <PageHead title="Sales Reports" count="Billing from project milestones">

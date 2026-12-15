@@ -7,7 +7,7 @@ import { phaseStatus } from '../../pms/rules'
 export const pct = (n: number) => `${Math.round(n * 100)}%`
 
 const DOT: Record<HealthState | 'Planned' | 'Completed', string> = { Healthy: 'bg-good-mark', 'At risk': 'bg-soon-mark', Critical: 'bg-late', Planned: 'bg-silver', Completed: 'bg-ink' }
-const WORD: Record<HealthState | 'Planned' | 'Completed', string> = { Healthy: 'On track', 'At risk': 'At risk', Critical: 'Critical', Planned: 'Planned', Completed: 'Done' }
+const WORD: Record<HealthState | 'Planned' | 'Completed', string> = { Healthy: 'Healthy', 'At risk': 'At risk', Critical: 'Critical', Planned: 'Planned', Completed: 'Done' }
 const TEXT: Record<HealthState | 'Planned' | 'Completed', string> = { Healthy: 'text-mute', 'At risk': 'text-soon', Critical: 'text-late', Planned: 'text-mute', Completed: 'text-mute' }
 
 /** A dot and a word: health for projects in progress, otherwise the status. */

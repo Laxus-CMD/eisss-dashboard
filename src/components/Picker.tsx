@@ -156,6 +156,7 @@ export default function Picker({ id, name, value = '', onChange, disabled, requi
         <ChevronDown size={16} aria-hidden className={cn('shrink-0 text-mute transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keys typed in the search field and the list bubble here
         <div
           ref={pop}
           // The top layer puts the list above an open panel, without a portal.
@@ -197,6 +198,7 @@ export default function Picker({ id, name, value = '', onChange, disabled, requi
               return (
                 <li key={`${o.group ?? ''}${o.value}`} role="presentation">
                   {head && <p role="presentation" className="px-3 pb-1 pt-3 text-xs font-medium text-mute">{head}</p>}
+                  {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- focus stays in the search field or list, which drives options through aria-activedescendant */}
                   <div
                     id={optId(i)}
                     role="option"

@@ -27,6 +27,7 @@ export default function Menu({ items, label = 'More actions', className, up }: {
     if (e.key === 'ArrowUp') { e.preventDefault(); list[(at - 1 + list.length) % list.length]?.focus() }
   }
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- arrow keys move between the buttons inside
     <div ref={box} className={cn('relative', className)} onKeyDown={keys}>
       <button type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
         className={cn('ctl grid aspect-square place-items-center rounded-box text-mute transition-colors hover:bg-card hover:text-ink', open && 'bg-card text-ink')}>

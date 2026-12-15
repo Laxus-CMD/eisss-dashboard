@@ -1,29 +1,29 @@
 import { AlertTriangle, Check, Download, Eye, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '../../lib'
-import { href } from '../../nav'
+import { go, href, useRoute } from '../../nav'
 import Menu, { type MenuItem } from '../../components/Menu'
 import { Avatar, BudgetBar, HealthTag, PhaseStrip, PlanBar, pct, shortDay } from '../../components/project/Signals'
 import { isLate, phaseName, projectFacts, type Facts } from '../health'
-import { ACCOUNT_TYPE_ORDER, BUDGET_GROUPS, CLASSIFICATIONS, DEPARTMENT_GROUPS, LEAD_UNITS, PAYMENT_TERMS, PHASES, PRIORITIES, PROJECT_STATUSES, TODAY, WO_TYPES, type BudgetLine, type CapOp, type Db, type Phase, type Project } from '../model'
-import { actualsByLine, budgetHealth, docTotal, downloadCsv, durationText, invoiceStatus, nextWoNumber, overlaps, paidOn, peso, phaseStatus, shortPeso, projectBudget, projectChildren, projectSpend, STEP_FIELDS, sum, timelineSummary, validateStep, type Draft, type Errors } from '../rules'
+import { addDays, ACCOUNT_TYPE_ORDER, BUDGET_GROUPS, CLASSIFICATIONS, DEPARTMENT_GROUPS, LEAD_UNITS, PAYMENT_TERMS, PHASES, PRIORITIES, PROJECT_STATUSES, WO_TYPES, type BudgetLine, type CapOp, type Db, type Phase, type Project } from '../model'
+import { today } from '../clock'
+import { actualsByLine, budgetHealth, docTotal, downloadCsv, durationText, invoiceStatus, nextWoNumber, overlaps, paidOn, peso, phaseStatus, shortPeso, projectBudget, projectChildren, STEP_FIELDS, sum, timelineSummary, validateStep, type Draft, type Errors } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, Chip, CsvButton, day, Dl, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
+import { Ask, Chip, day, Dl, Field, NewButton, Note, PageHead, Section, Select, Sheet, Status, Tile, useDeepLink } from '../ui'
 import Picker from '../../components/Picker'
 
 const STEPS = ['Work Order', 'Procurement', 'Team and Contacts', 'Timeline', 'Financials']
 type Mode = 'create' | 'edit' | 'view'
 
 const blank = (): Draft => ({
-  woDate: TODAY, name: '', description: '', classification: 'Services', poFile: '', contractFile: '', poNumber: '', poDate: '', customerId: '', subsidiaryId: '', woType: 'EISSS', paymentTerms: 'Net 30',
+  woDate: today(), name: '', description: '', classification: 'Services', poFile: '', contractFile: '', poNumber: '', poDate: '', customerId: '', subsidiaryId: '', woType: 'EISSS', paymentTerms: 'Net 30',
   managerId: '', proponentId: '', procurementContact: '', endUserContact: '', leadTime: '', leadUnit: '', kickoff: '', phases: [], status: 'Planned', priority: 'Medium', budgets: [],
 })
 
-type View = 'mine' | 'risk' | 'billing' | 'planned' | 'all'
-const VIEWS: { id: View; label: string }[] = [{ id: 'mine', label: 'My projects' }, { id: 'risk', label: 'At risk' }, { id: 'billing', label: 'Billing due' }, { id: 'planned', label: 'Planned' }, { id: 'all', label: 'All' }]
+type View = 'mine' | 'active' | 'risk' | 'billing' | 'planned' | 'all'
+const VIEWS: { id: View; label: string }[] = [{ id: 'mine', label: 'My projects' }, { id: 'active', label: 'In progress' }, { id: 'risk', label: 'At risk' }, { id: 'billing', label: 'Billing due' }, { id: 'planned', label: 'Planned' }, { id: 'all', label: 'All' }]
 const STATUS_ORDER = { 'In Progress': 0, Planned: 1, Completed: 2 }
 const RISK_ORDER = { Critical: 0, 'At risk': 1, Healthy: 2 }
-const soon = new Date(Date.parse(`${TODAY}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10)
 
 function useWide(query = '(min-width: 1280px)') {
   const [wide, setWide] = useState(() => window.matchMedia(query).matches)
@@ -42,14 +42,17 @@ function useWide(query = '(min-width: 1280px)') {
  */
 export default function Projects() {
   const { db, can, employee } = useSession()
-  const [view, setView] = useState<View>(employee?.isProjectManager ? 'mine' : 'all')
+  // The view is in the address, so a link can open one: ?view=active.
+  const { path, params } = useRoute()
+  const view = VIEWS.find((v) => v.id === params.get('view'))?.id ?? (employee?.isProjectManager ? 'mine' : 'all')
+  const setView = (v: View) => go(path.join('/'), { view: v }, true)
   const [q, setQ] = useState('')
   const [sel, setSel] = useState<string | null>(null)
   const [open, setOpen] = useState<{ mode: Mode; id?: string } | null>(null)
   const [del, setDel] = useState<Project | null>(null)
   const wide = useWide()
   const list = useRef<HTMLUListElement>(null)
-  useDeepLink({ new: () => can('projects.create') && setOpen({ mode: 'create' }), open: (id) => setSel(id) })
+  useDeepLink({ new: () => can('projects.create') && setOpen({ mode: 'create' }), open: (id) => (db.projects.some((p) => p.id === id) ? setSel(id) : toast('That project no longer exists.')) })
 
   const live = db.projects.filter((p) => !p.archived)
   const facts = useMemo(() => { const a = actualsByLine(db); return new Map(db.projects.map((p) => [p.id, projectFacts(db, p, a)])) }, [db])
@@ -57,8 +60,9 @@ export default function Projects() {
   const mine = (p: Project) => !!employee && (p.managerId === employee.id || p.proponentId === employee.id) && p.status !== 'Completed'
   const test: Record<View, (p: Project) => boolean> = {
     mine,
+    active: (p) => p.status === 'In Progress',
     risk: (p) => f(p).state === 'At risk' || f(p).state === 'Critical',
-    billing: (p) => f(p).overdueInvoices > 0 || (!!f(p).next && f(p).next!.due <= soon),
+    billing: (p) => f(p).overdueInvoices > 0 || (!!f(p).next && f(p).next!.due <= addDays(today(), 14)),
     planned: (p) => p.status === 'Planned',
     all: () => true,
   }
@@ -123,6 +127,7 @@ export default function Projects() {
           {rows.length === 0 ? (
             <p className="px-4 py-16 text-center text-mute">{needle ? 'No project matches that search.' : view === 'mine' ? 'You have no open projects.' : 'Nothing here right now.'}</p>
           ) : (
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys move between the buttons inside
             <ul ref={list} onKeyDown={move}>
               {rows.map((p) => {
                 const x = f(p)
@@ -176,7 +181,7 @@ export default function Projects() {
         </Sheet>
       )}
 
-      {open && <Wizard key={`${open.mode}-${open.id ?? 'new'}`} mode={open.mode} id={open.id} onClose={() => setOpen(null)} onMode={(m) => setOpen({ ...open, mode: m })} />}
+      {open && (open.mode === 'create' || db.projects.some((p) => p.id === open.id)) && <Wizard key={`${open.mode}-${open.id ?? 'new'}`} mode={open.mode} id={open.id} onClose={() => setOpen(null)} onMode={(m) => setOpen({ ...open, mode: m })} />}
       <Ask
         open={!!del}
         title={blockers.length ? 'This project cannot be deleted' : `Delete ${del?.woNumber}?`}
@@ -202,7 +207,7 @@ function StartNote({ p }: { p: Project }) {
   const start = p.phases[0]?.plannedStart
   if (p.status === 'Completed') return <span className="num truncate text-sm text-mute max-md:hidden">Closed {p.closedOn ? shortDay(p.closedOn) : ''}</span>
   if (!start) return <span className="truncate text-sm text-mute max-md:hidden">Not scheduled</span>
-  return start < TODAY ? <span className="num truncate text-sm text-soon max-md:hidden" title="Planned to start already">Late start · {shortDay(start)}</span> : <span className="num truncate text-sm text-mute max-md:hidden">Starts {shortDay(start)}</span>
+  return start < today() ? <span className="num truncate text-sm text-soon max-md:hidden" title="Planned to start already">Late start · {shortDay(start)}</span> : <span className="num truncate text-sm text-mute max-md:hidden">Starts {shortDay(start)}</span>
 }
 
 /** The project at a glance: four figures, its phases, open tasks, billing and the team. */
@@ -246,7 +251,7 @@ function Summary({ p, f }: { p: Project; f: Facts }) {
         {tasks.length === 0 ? <p className="text-sm text-mute">No open tasks.</p> : (
           <ul className="grid gap-2">
             {tasks.slice(0, 4).map((t) => (
-              <li key={t.id} className="flex items-baseline gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{t.name}</span><span className={cn('num shrink-0 text-xs', t.due < TODAY ? 'text-late' : 'text-mute')}>{shortDay(t.due)}</span></li>
+              <li key={t.id} className="flex items-baseline gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{t.name}</span><span className={cn('num shrink-0 text-xs', t.due < today() ? 'text-late' : 'text-mute')}>{shortDay(t.due)}</span></li>
             ))}
             {tasks.length > 4 && <li><a href={href('Project Tasks')} className="text-xs text-mute hover:text-ink">{tasks.length - 4} more in Tasks</a></li>}
           </ul>
@@ -258,7 +263,7 @@ function Summary({ p, f }: { p: Project; f: Facts }) {
           <ul className="grid gap-2">
             {ms.map((m) => {
               const paid = m.invoices.length > 0 && m.invoices.every((i) => invoiceStatus(i) === 'Paid')
-              const overdue = m.invoices.some((i) => i.due < TODAY && ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i)))
+              const overdue = m.invoices.some((i) => i.due < today() && ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i)))
               return (
                 <li key={m.id} className="flex items-baseline gap-3 text-sm">
                   <span className="min-w-0 flex-1 truncate">{m.name}</span>
@@ -317,12 +322,14 @@ function Wizard({ mode, id, onClose, onMode }: { mode: Mode; id?: string; onClos
       const pid = uid('prj')
       commit({ action: 'create', type: 'Project', refId: pid, ref: wo.number, old: null, new: { project_name: d.name, project_status: d.status, total_budget: total } }, (x) => {
         x.seq[wo.key] = (x.seq[wo.key] ?? 0) + 1
-        x.projects.unshift({ ...(d as Project), id: pid, woNumber: wo.number, createdAt: TODAY, closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' })
+        x.projects.unshift({ ...(d as Project), id: pid, woNumber: wo.number, createdAt: today(), closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' })
       })
       toast(`${wo.number} created`)
     } else if (existing) {
-      const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => typeof v !== 'object' && (existing as unknown as Record<string, unknown>)[k] !== v))
-      commit({ action: 'update', type: 'Project', refId: existing.id, ref: existing.woNumber, old: Object.fromEntries(Object.keys(changed).map((k) => [k, (existing as unknown as Record<string, unknown>)[k]])), new: { ...changed, total_budget: total } }, (x) => {
+      const before = existing as unknown as Record<string, unknown>
+      const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => (typeof v === 'object' ? JSON.stringify(v) !== JSON.stringify(before[k]) : before[k] !== v)))
+      const shown = (p: Record<string, unknown>) => Object.fromEntries(Object.keys(changed).map((k) => [k, k === 'budgets' ? (p.budgets as Project['budgets']).map((b) => `${nameOf.category(db, b.categoryId)} ${b.amount}`) : k === 'phases' ? (p.phases as Project['phases']).map((ph) => `${nameOf.phase(ph.phaseId)} ${ph.plannedStart}..${ph.plannedEnd} actual ${ph.actualStart || '-'}..${ph.actualEnd || '-'}`) : p[k]]))
+      commit({ action: 'update', type: 'Project', refId: existing.id, ref: existing.woNumber, old: { ...shown(before), total_budget: sum(existing.budgets, (b) => b.amount) }, new: { ...shown(d as unknown as Record<string, unknown>), total_budget: total } }, (x) => {
         const i = x.projects.findIndex((p) => p.id === existing.id)
         x.projects[i] = { ...x.projects[i]!, ...(d as Project), closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' }
       })
@@ -377,7 +384,7 @@ function Text({ label, k, d, set, e, required, type = 'text', hint, className, a
   return (
     <Field label={label} required={required} error={e[k as string]} hint={hint} className={className}>
       {(p) => area ? <textarea {...p} rows={3} value={String(d[k] ?? '')} onChange={(ev) => set({ [k]: ev.target.value } as Partial<Draft>)} className="input py-2" />
-        : <input {...p} type={type} max={type === 'date' ? TODAY : undefined} value={String(d[k] ?? '')} onChange={(ev) => set({ [k]: ev.target.value } as Partial<Draft>)} className="input" />}
+        : <input {...p} type={type} max={type === 'date' ? today() : undefined} value={String(d[k] ?? '')} onChange={(ev) => set({ [k]: ev.target.value } as Partial<Draft>)} className="input" />}
     </Field>
   )
 }
@@ -507,7 +514,7 @@ function StepTimeline({ d, set, e }: Omit<StepProps, 'db'>) {
               <span className="truncate text-mute">{PHASES.find((x) => x.id === p.phaseId)!.name}</span>
               <div className="relative h-5">
                 <div className="absolute top-0 h-2 rounded-full bg-silver" style={pos(p.plannedStart, p.plannedEnd)} title="Planned" />
-                {p.actualStart && <div className="absolute top-2.5 h-2 rounded-full bg-accent" style={pos(p.actualStart, p.actualEnd || TODAY)} title="Actual" />}
+                {p.actualStart && <div className="absolute top-2.5 h-2 rounded-full bg-accent" style={pos(p.actualStart, p.actualEnd || today())} title="Actual" />}
               </div>
             </div>
           ))}
@@ -657,7 +664,9 @@ function StepBudget({ d, set, e, db, view, projectId }: StepProps & { view: bool
                         <span className="flex items-center gap-1">
                           <span className="num font-medium">{peso(b.amount)}</span>
                           {!view && <IconBtn label="Change amount" onClick={() => setEditing({ id: b.id, value: String(b.amount), error: '' })}><Pencil size={14} /></IconBtn>}
-                          {!view && <IconBtn label="Remove line" onClick={() => set({ budgets: d.budgets.filter((x) => x.id !== b.id) })}><Trash2 size={14} /></IconBtn>}
+                          {!view && (db.entries.some((x) => x.budgetId === b.id)
+                            ? <span className="text-xs text-mute" title="It has cost entries">In use</span>
+                            : <IconBtn label="Remove line" onClick={() => set({ budgets: d.budgets.filter((x) => x.id !== b.id) })}><Trash2 size={14} /></IconBtn>)}
                         </span>
                       )}
                     </li>

@@ -1,0 +1,72 @@
+# Changelog
+
+Every change to the EISSS dashboard. Newest first.
+
+How it is kept: on each push to `main` a GitHub Action adds every new commit under Unreleased, sorted by its conventional commit type. The release-scribe agent rewrites those raw lines into plain patch notes. The Release workflow turns Unreleased into a version. See `docs/VERSIONS.md` for the list of versions.
+
+## Unreleased
+
+### Maintenance
+
+- Open every page with full access in the smoke test (#10) (b15b6d6)
+
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- **Breaking:** Pages now follow view permissions. The menu, page tabs and search show only what your role can open. An old link to a page you cannot open shows a short note instead. Approvers still see the lists they act on. Some sample roles now see fewer pages: for example Executive- View sees projects, tasks and reports only. (35efb6e)
+
+### Changed
+
+- Name lookups in tables and the approval badges stay fast as data grows. (#6) (9db527c)
+- Dates across the app come from one clock. Nothing changes on screen; tests can now move the date. (#8) (5dcba95)
+
+### Fixed
+
+- Admin: a user editor can no longer give themselves full access. Nobody can change their own role. The last active admin cannot be demoted, deactivated or deleted. Reset sample data needs full access and is logged. (9805a6f)
+- Kanban: view-only roles can no longer move tasks. (bd24d57)
+- Purchasing: a purchase order can no longer be paid twice. A payment request stays within what is left on its order. An order cannot exceed its requisition and keeps its project and vendor. Edits by someone else are logged and block that person from endorsing or approving. Money fields accept centavos and refuse negatives. (75de1de)
+- Documents: only the person who prepared a requisition, order, payment request or liquidation can submit it, or a user with full access. (bcc1cd7)
+- Billing: new projects can get their first milestone. Draft invoices no longer take payments. Invoice numbers must be unique. The person who submitted a liquidation cannot approve it. (ea02da9)
+- Projects: a budget line with spend cannot be removed. A project with linked orders, payments, liquidations or materials cannot be deleted. Budget and timeline edits now show in the audit log. (8b25420)
+- Setup: deleting a cost center, account, vendor, item or employee that is still in use is blocked. (a32c7c6)
+- Materials: usage is capped at what was issued. A request cannot be empty or list an item twice. (7c3def3)
+- Reports: draft invoices no longer count in sales figures. The Gantt chart no longer jumps back to today while you type. (66269ac)
+- Saved data now carries a version and older data is upgraded on load. Data that cannot be read is kept as a backup instead of breaking pages. You see a warning when the browser stops saving. Two open tabs no longer overwrite each other. Document numbers never repeat after a delete. (4e191c3)
+- The app opens when the browser blocks storage. CSV exports can no longer run formulas in a spreadsheet. Try again recovers a page that failed to download. Messages show on every page. (225b6e0)
+- The changelog now records ci and fix commits scoped to the changelog. (#2) (619fbdc)
+
+### Maintenance
+
+- Changelog and version log, kept by a GitHub Action and the release-scribe agent. (#1) (73ee5d6)
+- Lint, tests and CI on every pull request. (#3) (f0db055)
+- Smoke test that opens every page. (1b263ad)
+
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- PMS tabs built from the "EISSSI PMS Projects Reverse Engineering" report: projects with a five step wizard, tasks as a list, board and timeline, cost entries, purchase requisitions, purchase orders, requests for payment, cash advances, milestones and billing, materials, reports, users, roles, master data and the audit log. (9d59e1c)
+- Approval inboxes with segregation of duties. Nobody approves their own work. The sidebar badges count only what the viewer can act on. (9d59e1c)
+- Sample records kept in this browser until Preferences > Reset sample data. Preferences > Viewing as switches the sample user to show each role. (9d59e1c)
+- Search menu on Ctrl K: jump to any page, find a project or document, or start a new one. (9d59e1c)
+- Dark mode: Light, Dark or Match device. (9d59e1c)
+- Design tokens for spacing, type, radius, shadow and color, with `npm run check:tokens` to keep code on the scale. (9d59e1c)
+- UI audit in `docs/ui-audit.md`, with screenshots. (9d59e1c)
+
+### Changed
+
+- The Dashboard lists what needs you today and the state of every project, from the same records as every other tab. The separate fake dataset is gone. (9d59e1c)
+- The menu is grouped by job: Sales, Projects, Finance and Admin. Pages that are views of one thing share an entry with tabs. Page addresses did not change. (9d59e1c)
+- Every dropdown is the themed Picker, with search on long lists. (9d59e1c)
+
+### Removed
+
+- Seven dashboard components that only drew the old fake dataset. (9d59e1c)
+
+## [0.1.0] - 2026-12-14
+
+### Added
+
+- First prototype: a project dashboard with completion against plan, a milestone timeline, priority, budget spend and workload, all from sample data. (01bade5)
+- Territories tab: map, territory dashboard, filtered records and one pursuit. The charts are also the filters, and every choice is in the address. (01bade5)

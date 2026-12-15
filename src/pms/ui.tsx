@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, ChevronRight, Download, Plus, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cn, formatDay } from '../lib'
-import { useToast } from './store'
 import Picker from '../components/Picker'
 import { go, href, nameOf, placeOf, tabName, usePage, useRoute } from '../nav'
+import { canOpen } from './access'
+import { useSession } from './store'
 
 export const day = (iso: string) => (iso ? formatDay(iso.slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
 
@@ -12,8 +13,10 @@ export const day = (iso: string) => (iso ? formatDay(iso.slice(0, 10), { month: 
 /** The page title, its count, its main actions, and tabs for sibling views. */
 export function PageHead({ title, count, children }: { title: string; count?: string; children?: ReactNode }) {
   const page = usePage()
+  const { can } = useSession()
   const place = placeOf(page)
-  const views = place?.entry.views
+  // Tabs show only the views this role can open.
+  const views = place?.entry.views?.filter((v) => canOpen(v, can))
   // The heading is the menu name, so the two always agree. A group of views shares one heading; the tab says which view.
   const heading = !place ? title : views ? nameOf(place.entry.label) : place.entry.items ? `${nameOf(place.entry.label)}: ${nameOf(page)}` : nameOf(page)
   return (
@@ -194,6 +197,7 @@ export function Sheet({ open, title, sub, onClose, children, footer, wide }: { o
     if (!open && d.open) d.close()
   }, [open])
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
     <dialog ref={ref} aria-label={title} className={cn('sheet', wide && '!max-w-[920px]')} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {open && (
         <div className="flex h-full flex-col">
@@ -229,6 +233,7 @@ export function Ask({ open, title, body, confirm, danger, needText, minLength = 
     onConfirm(text.trim())
   }
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
     <dialog ref={ref} aria-label={title} className="modal" onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {open && (
         <form className="grid gap-3 p-5" onSubmit={(e) => { e.preventDefault(); go() }}>
@@ -312,14 +317,24 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
   )
 }
 
-export function Toast() {
-  const text = useToast()
-  return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-3">
-      {text && <p className="animate-rise rounded-full bg-ink px-4 py-3 text-sm font-medium text-white shadow-raised">{text}</p>}
-    </div>
-  )
-}
-
 export const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-box border border-dashed border-silver px-4 py-8 text-center text-mute">{children}</p>
 export const Note = ({ children, tone = 'soon' }: { children: ReactNode; tone?: 'soon' | 'late' | 'info' }) => <p className={cn('rounded-box px-4 py-3 text-sm', tone === 'soon' ? 'bg-soon-bg text-soon' : tone === 'late' ? 'bg-late-bg text-late' : 'bg-info-bg text-info')}>{children}</p>
+
+/**
+ * A peso amount typed as text, so "1234." and "0.05" can be typed on the way to a number.
+ * Only digits, one dot and two decimals get in, so it never holds a negative or a letter. Empty is 0.
+ */
+export function MoneyInput({ value, onChange, className, ...p }: { value: number; onChange: (n: number) => void; className?: string; id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string; disabled?: boolean }) {
+  const [text, setText] = useState(value ? String(value) : '')
+  // Follow a change made elsewhere, such as an item filling its price, without undoing a half-typed "12." here.
+  useEffect(() => { setText((t) => (Number(t || 0) === value ? t : value ? String(value) : '')) }, [value])
+  return (
+    <input {...p} inputMode="decimal" value={text} className={cn('input num', className)}
+      onChange={(e) => {
+        const t = e.target.value.replace(/,/g, '').trim()
+        if (!/^\d*(\.\d{0,2})?$/.test(t)) return
+        setText(t)
+        onChange(t === '' || t === '.' ? 0 : Number(t))
+      }} />
+  )
+}

@@ -1,6 +1,7 @@
 // Business rules from the report (sections 6, 7, 11 and the rebuild blueprint in 16.2).
-import type { CostEntry, Db, DocLine, DocStatus, Invoice, Liquidation, PaymentRequest, Phase, Project, Settings } from './model'
-import { TODAY, WO_PREFIX } from './model'
+import type { CostEntry, Db, DocLine, DocStatus, Invoice, Liquidation, PaymentRequest, Phase, Project, Settings, User } from './model'
+import { WO_PREFIX } from './model'
+import { today } from './clock'
 
 const DAY = 86_400_000
 const ms = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
@@ -68,6 +69,25 @@ export function invoiceStatus(inv: Invoice): InvoiceStatus {
 // ----- Finance documents -----
 
 export const docTotal = (lines: DocLine[]) => sum(lines, (l) => l.qty * l.unitPrice)
+
+/** What can still be requested for payment on a purchase order: its total less every request against it that is not rejected. */
+export function poRoom(db: Db, poId: string, exceptRfpId?: string) {
+  const po = db.pos.find((p) => p.id === poId)
+  if (!po) return 0
+  return Math.round((docTotal(po.lines) - sum(db.rfps.filter((r) => r.poId === poId && r.id !== exceptRfpId && r.status !== 'Rejected'), (r) => r.invoiceAmount)) * 100) / 100
+}
+
+/**
+ * The next number in a series such as PR-2026, as PR-2026-0042. db.seq keeps the highest number given, so a number is
+ * never reused after a delete. Numbers already in the data count too, for data saved before db.seq held this series.
+ * The caller stores `n` in db.seq[key] inside the same commit.
+ */
+export function nextNumber(db: Db, key: string, existing: string[], width = 4) {
+  const re = new RegExp(`^${key.replace(/[-]/g, '\\-')}-(\\d+)$`)
+  const used = existing.reduce((m, x) => { const k = re.exec(x); return k ? Math.max(m, Number(k[1])) : m }, 0)
+  const n = Math.max(db.seq[key] ?? 0, used) + 1
+  return { key, n, number: `${key}-${String(n).padStart(width, '0')}` }
+}
 
 /** VAT is 12% inside the gross. Withholding is on the amount before VAT. */
 export function rfpFigures(r: Pick<PaymentRequest, 'invoiceAmount' | 'ewtRate' | 'otherCharges'>) {
@@ -139,7 +159,16 @@ export const MOVES: Record<DocKind, Record<string, Move>> = {
 /** Who prepared and who endorsed, read from the document's history. */
 export function signers(history: { action: string; by: string }[]) {
   const last = (a: string[]) => [...history].reverse().find((s) => a.includes(s.action))?.by ?? ''
-  return { preparer: history.find((s) => s.action === 'Created')?.by ?? '', submitter: last(['Submitted']), endorser: last(['Endorsed', 'Verified', 'Checked']) }
+  // Anyone who edited the document wrote part of it, so they count as a preparer for segregation of duties.
+  const editors = history.filter((s) => s.action === 'Edited').map((s) => s.by)
+  return { preparer: history.find((s) => s.action === 'Created')?.by ?? '', submitter: last(['Submitted']), endorser: last(['Endorsed', 'Verified', 'Checked']), editors }
+}
+
+export const SUBMIT_WHY = 'Only the person who prepared this, or a user with full access, can submit it.'
+/** A draft or a returned document is submitted by whoever prepared it, or by a user with full access. */
+export function submitAllowed(history: { action: string; by: string }[], userId: string, can: (perm: string) => boolean) {
+  const preparer = signers(history).preparer
+  return !preparer || preparer === userId || can(FULL_ACCESS)
 }
 
 /** Whether the user may take a step now, and the reason shown when not. */
@@ -147,13 +176,40 @@ export function canMove(kind: DocKind, action: string, doc: { status: DocStatus;
   const m = MOVES[kind][action]!
   if (!m.from.includes(doc.status)) return { ok: false, why: `Only from ${m.from.join(' or ')}` }
   if (!can(m.perm)) return { ok: false, why: `Needs the ${m.perm} permission` }
+  if (action === 'submit' && !submitAllowed(doc.history, userId, can)) return { ok: false, why: SUBMIT_WHY }
   if (sod && m.sod) {
     const s = signers(doc.history)
-    if (m.sod === 'preparer' && (s.preparer === userId || s.submitter === userId)) return { ok: false, why: 'You prepared this document. Someone else must endorse it.' }
+    const wrote = s.preparer === userId || s.submitter === userId || s.editors.includes(userId)
+    if (m.sod === 'preparer' && wrote) return { ok: false, why: 'You prepared this document. Someone else must endorse it.' }
     if (m.sod === 'endorser' && s.endorser === userId) return { ok: false, why: 'You endorsed this document. Someone else must approve it.' }
-    if (m.sod === 'endorser' && (s.preparer === userId || s.submitter === userId)) return { ok: false, why: 'You prepared this document. Someone else must approve it.' }
+    if (m.sod === 'endorser' && wrote) return { ok: false, why: 'You prepared this document. Someone else must approve it.' }
   }
   return { ok: true }
+}
+
+// ----- Users and roles -----
+
+export const FULL_ACCESS = 'super.users'
+export const isAdminRole = (db: Db, roleId: string) => !!db.roles.find((r) => r.id === roleId)?.permissions.includes(FULL_ACCESS)
+const otherActiveAdmins = (db: Db, userId: string) => db.users.filter((u) => u.id !== userId && u.active && isAdminRole(db, u.roleId)).length
+
+/** Why the actor may not manage this user at all (edit, deactivate, delete), or '' when they may. Only an admin manages an admin. */
+export function userManageBlocked(db: Db, actorIsAdmin: boolean, target: User) {
+  return isAdminRole(db, target.roleId) && !actorIsAdmin ? 'Only a user with full access can change a user with full access.' : ''
+}
+
+/** Why the user cannot be given this role, or '' when they can. `target` is the saved user, undefined for a new one. */
+export function roleChangeBlocked(db: Db, actor: { id: string; isAdmin: boolean }, target: User | undefined, roleId: string) {
+  if (target && target.roleId === roleId) return ''
+  if (target && target.id === actor.id) return 'You cannot change your own role. Ask another admin.'
+  if (isAdminRole(db, roleId) && !actor.isAdmin) return 'Only a user with full access can give full access.'
+  if (target && isAdminRole(db, target.roleId) && target.active && otherActiveAdmins(db, target.id) === 0) return 'This is the last active user with full access. Give someone else full access first.'
+  return ''
+}
+
+/** Why the user cannot be deactivated or deleted without locking everyone out of user and role management, or ''. */
+export function lastAdminBlocked(db: Db, target: User) {
+  return target.active && isAdminRole(db, target.roleId) && otherActiveAdmins(db, target.id) === 0 ? 'This is the last active user with full access. Give someone else full access first.' : ''
 }
 
 /** Approved and completed documents are locked. */
@@ -169,14 +225,14 @@ export function validateStep(step: number, d: Draft, db: Db): Errors {
   const req = (k: keyof Draft, label: string) => { if (!String(d[k] ?? '').trim()) e[k] = `${label} is required.` }
   if (step === 0) {
     req('woDate', 'Work order date')
-    if (d.woDate && d.woDate > TODAY) e.woDate = 'Work order date cannot be in the future.'
+    if (d.woDate && d.woDate > today()) e.woDate = 'Work order date cannot be in the future.'
     req('name', 'Project name')
     req('description', 'Description')
     req('classification', 'Project classification')
   }
   if (step === 1) {
     req('poNumber', 'Purchase order number')
-    if (d.poDate && d.poDate > TODAY) e.poDate = 'Purchase order date cannot be in the future.'
+    if (d.poDate && d.poDate > today()) e.poDate = 'Purchase order date cannot be in the future.'
     req('customerId', 'Customer')
     if (d.subsidiaryId && !db.customers.find((c) => c.id === d.customerId)?.subsidiaries.some((s) => s.id === d.subsidiaryId)) e.subsidiaryId = 'Subsidiary must belong to the chosen customer.'
     req('woType', 'Work order type')
@@ -189,13 +245,15 @@ export function validateStep(step: number, d: Draft, db: Db): Errors {
     if (d.leadTime && !d.leadUnit) e.leadUnit = 'Pick a unit for the lead time.'
   }
   if (step === 3) {
+    const put = (k: string, msg: string) => { if (!e[k]) e[k] = msg }
     d.phases.forEach((p, i) => {
-      if (!p.plannedStart || !p.plannedEnd) e[`phase.${i}.plannedStart`] = 'Planned start and end are required.'
-      if (d.kickoff && p.plannedStart && p.plannedStart < d.kickoff) e[`phase.${i}.plannedStart`] = 'Planned start date cannot precede project kickoff date.'
-      if (p.plannedStart && p.plannedEnd && p.plannedEnd < p.plannedStart) e[`phase.${i}.plannedEnd`] = 'Planned end date must be on or after planned start date.'
-      if (p.actualStart && p.actualEnd && p.actualEnd < p.actualStart) e[`phase.${i}.actualEnd`] = 'Actual end date must be on or after actual start date.'
-      if (p.actualEnd && !p.actualStart) e[`phase.${i}.actualStart`] = 'Set the actual start before the actual end.'
-      if (p.actualStart > TODAY || p.actualEnd > TODAY) e[`phase.${i}.actualStart`] = 'Actual dates cannot be in the future.'
+      if (!p.plannedStart || !p.plannedEnd) put(`phase.${i}.plannedStart`, 'Planned start and end are required.')
+      if (d.kickoff && p.plannedStart && p.plannedStart < d.kickoff) put(`phase.${i}.plannedStart`, 'Planned start date cannot precede project kickoff date.')
+      if (p.plannedStart && p.plannedEnd && p.plannedEnd < p.plannedStart) put(`phase.${i}.plannedEnd`, 'Planned end date must be on or after planned start date.')
+      if (p.actualStart && p.actualEnd && p.actualEnd < p.actualStart) put(`phase.${i}.actualEnd`, 'Actual end date must be on or after actual start date.')
+      if (p.actualEnd && !p.actualStart) put(`phase.${i}.actualStart`, 'Set the actual start before the actual end.')
+      if (p.actualStart > today()) put(`phase.${i}.actualStart`, 'Actual dates cannot be in the future.')
+      if (p.actualEnd > today()) put(`phase.${i}.actualEnd`, 'Actual dates cannot be in the future.')
     })
     if (d.phases.length && !d.kickoff) e.kickoff = 'Project kickoff date is required when phases are set.'
     req('status', 'Project status')
@@ -209,6 +267,7 @@ export function validateStep(step: number, d: Draft, db: Db): Errors {
   if (step === 4) {
     if (!d.budgets.length) e.budgets = 'Add at least one budget line item before saving.'
     if (d.budgets.some((b) => !(b.amount >= 0))) e.budgets = 'Amount cannot be negative.'
+    if (d.id && budgetLinesRemovedInUse(db, d.id, d.budgets).length) e.budgets = 'A budget line with cost entries cannot be removed. Cancel or move its entries first.'
   }
   return e
 }
@@ -221,11 +280,21 @@ export const STEP_FIELDS: string[][] = [
   ['budgets'],
 ]
 
-/** Children that block deleting a project (blueprint 16.1). */
+/** Budget lines of a saved project that hold cost entries but are no longer in the draft. */
+export function budgetLinesRemovedInUse(db: Db, projectId: string, budgets: { id: string }[]) {
+  const kept = new Set(budgets.map((b) => b.id))
+  return [...new Set(db.entries.filter((e) => e.projectId === projectId && !kept.has(e.budgetId)).map((e) => e.budgetId))]
+}
+
+/** Children that block deleting a project (blueprint 16.1). Every record that points at the project counts. */
 export function projectChildren(db: Db, id: string) {
   return {
     'cost entries': db.entries.filter((e) => e.projectId === id).length,
     'purchase requests': db.prs.filter((e) => e.projectId === id).length,
+    'purchase orders': db.pos.filter((e) => e.projectId === id).length,
+    'payment requests': db.rfps.filter((e) => e.projectId === id).length,
+    liquidations: db.liqs.filter((e) => e.projectId === id).length,
+    'material requests': db.materials.filter((e) => e.projectId === id).length,
     milestones: db.milestones.filter((e) => e.projectId === id).length,
     tasks: db.tasks.filter((e) => e.projectId === id).length,
   }
@@ -233,10 +302,13 @@ export function projectChildren(db: Db, id: string) {
 
 // ----- Files -----
 
+/** Text that starts like a formula (= + - @, tab or return) gets a leading quote, so Excel and Sheets show it instead of running it. Numbers stay numbers. */
+export const csvSafe = (v: string | number) => (typeof v === 'number' ? String(v) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v)
+
 export function downloadCsv(name: string, header: string[], rows: (string | number)[][]) {
-  const cell = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+  const cell = (v: string | number) => { const s = csvSafe(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
   const text = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')
-  const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }))
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a')
   a.href = url
   a.download = name

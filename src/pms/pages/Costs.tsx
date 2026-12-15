@@ -1,10 +1,11 @@
 import { AlertTriangle, Check, Plus, Trash2, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { addDays, PAYMENT_METHODS, TODAY, type CostEntry, type CostLine, type PaymentMethod } from '../model'
-import { actualsByLine, downloadCsv, entryGross, peso, shortPeso, sum } from '../rules'
+import { addDays, PAYMENT_METHODS, type CostEntry, type CostLine, type PaymentMethod } from '../model'
+import { today } from '../clock'
+import { actualsByLine, downloadCsv, entryGross, nextNumber, peso, shortPeso, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
+import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Toolbar, type Col, useDeepLink } from '../ui'
 import { IconBtn } from './Projects'
 import { axis, ChartTip, GRID } from './chartkit'
 import Picker from '../../components/Picker'
@@ -32,7 +33,7 @@ export function CostEntries() {
   const approved = db.entries.filter((e) => e.status === 'Approved')
   const monthly = useMemo(() => {
     const m = new Map<string, number>()
-    for (let k = 5; k >= 0; k--) { const d = new Date(Date.parse(TODAY)); d.setUTCMonth(d.getUTCMonth() - k, 1); m.set(d.toISOString().slice(0, 7), 0) }
+    for (let k = 5; k >= 0; k--) { const d = new Date(Date.parse(today())); d.setUTCMonth(d.getUTCMonth() - k, 1); m.set(d.toISOString().slice(0, 7), 0) }
     for (const e of approved) { const k = e.submittedAt.slice(0, 7); if (m.has(k)) m.set(k, m.get(k)! + entryGross(e)) }
     return [...m].map(([k, v]) => ({ k, label: new Date(`${k}-01T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', timeZone: 'UTC' }), v }))
   }, [approved])
@@ -116,7 +117,7 @@ function EntrySheet({ entry: e, onClose, actions }: { entry: CostEntry; onClose:
   )
 }
 
-const emptyLine = (): CostLine => ({ id: uid('cl'), date: TODAY, reference: '', vendorId: '', payee: '', particulars: '', gross: 0, net: 0, tax: 0, method: 'Cash' })
+const emptyLine = (): CostLine => ({ id: uid('cl'), date: today(), reference: '', vendorId: '', payee: '', particulars: '', gross: 0, net: 0, tax: 0, method: 'Cash' })
 
 function NewEntry({ onClose }: { onClose: () => void }) {
   const { db, user } = useSession()
@@ -142,7 +143,7 @@ function NewEntry({ onClose }: { onClose: () => void }) {
     if (!budgetId) x.budget = 'Pick the budget line this cost posts against.'
     lines.forEach((l, i) => {
       if (!l.date) x[`l${i}.date`] = 'Date is required.'
-      else if (l.date < '2000-01-01' || l.date > addDays(TODAY, 365)) x[`l${i}.date`] = 'Date must be after 2000 and within a year from today.'
+      else if (l.date < '2000-01-01' || l.date > addDays(today(), 365)) x[`l${i}.date`] = 'Date must be after 2000 and within a year from today.'
       if (!l.payee.trim()) x[`l${i}.payee`] = 'Payee is required.'
       if (!l.particulars.trim()) x[`l${i}.particulars`] = 'Particulars are required.'
       const g = Number(l.grossText)
@@ -153,10 +154,12 @@ function NewEntry({ onClose }: { onClose: () => void }) {
     setE(x)
     if (Object.keys(x).length) return
     const id = uid('ce')
-    const number = `CE-${String(db.entries.length + 1).padStart(4, '0')}`
+    const series = nextNumber(db, 'CE', db.entries.map((k) => k.number))
+    const number = series.number
     const final: CostLine[] = lines.map(({ grossText, vat, ...l }) => { const g = Number(grossText); const net = vat ? Math.round((g / 1.12) * 100) / 100 : g; return { ...l, gross: g, net, tax: Math.round((g - net) * 100) / 100 } })
     commit({ action: 'create', type: 'Cost entry', refId: id, ref: number, old: null, new: { project: project!.woNumber, gross: total, approval_status: 'Pending', ...(over ? { explanation_over_budget: note.trim() } : {}) } }, (d) => {
-      d.entries.unshift({ id, number, projectId, budgetId, lines: final, status: 'Pending', submittedBy: user.id, submittedAt: TODAY, approvedBy: '', decidedAt: '', overBudgetNote: over ? note.trim() : '', cancelReason: '' })
+      d.seq[series.key] = series.n
+      d.entries.unshift({ id, number, projectId, budgetId, lines: final, status: 'Pending', submittedBy: user.id, submittedAt: today(), approvedBy: '', decidedAt: '', overBudgetNote: over ? note.trim() : '', cancelReason: '' })
     })
     toast(`${number} sent for approval`)
     onClose()
@@ -212,6 +215,7 @@ export function ApproveCosts() {
   const { db, user, can } = useSession()
   const [tab, setTab] = useState<'pending' | 'done'>('pending')
   const [open, setOpen] = useState<CostEntry | null>(null)
+  const openEntry = open ? db.entries.find((e) => e.id === open.id) : undefined
   const [cancel, setCancel] = useState<CostEntry | null>(null)
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
@@ -225,7 +229,7 @@ export function ApproveCosts() {
       const x = d.entries.find((k) => k.id === e.id)!
       x.status = status
       x.approvedBy = user.id
-      x.decidedAt = TODAY
+      x.decidedAt = today()
       x.cancelReason = reason
     })
     toast(`${e.number} ${status.toLowerCase()}`)
@@ -259,7 +263,7 @@ export function ApproveCosts() {
       {tab === 'pending' && pending.length === 0 ? <Empty>Nothing waiting for approval.</Empty> : (
         <Table label="Cost entries for approval" rows={tab === 'pending' ? pending : decided} cols={cols} rowKey={(e) => e.id} onOpen={setOpen} />
       )}
-      {open && <EntrySheet entry={db.entries.find((e) => e.id === open.id)!} onClose={() => setOpen(null)} actions={db.entries.find((e) => e.id === open.id)!.status === 'Pending' ? actions(open) : undefined} />}
+      {openEntry && <EntrySheet entry={openEntry} onClose={() => setOpen(null)} actions={openEntry.status === 'Pending' ? actions(openEntry) : undefined} />}
       <Ask open={!!cancel} title={`Cancel ${cancel?.number}?`} body="The entry stays on record as Cancelled and no longer counts as spend." confirm="Cancel entry" danger needText textLabel="Reason" minLength={5} onClose={() => setCancel(null)} onConfirm={(r) => { if (cancel) decide(cancel, 'Cancelled', r); setCancel(null) }} />
     </div>
   )

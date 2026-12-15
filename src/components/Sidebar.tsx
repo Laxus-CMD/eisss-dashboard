@@ -1,7 +1,8 @@
 import { ChevronDown, Menu, Search, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { cn } from '../lib'
-import { href, NAV, nameOf, usePage, type NavEntry, type NavSection } from '../nav'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { cn, storage } from '../lib'
+import { href, nameOf, usePage, type NavEntry, type NavSection } from '../nav'
+import { visibleNav } from '../pms/access'
 import { useSession } from '../pms/store'
 import { useWaitingForMe } from '../pms/waiting'
 import { openCommandMenu, SHORTCUT } from './CommandMenu'
@@ -63,14 +64,14 @@ function Group({ entry, page, badges }: { entry: NavEntry; page: string; badges:
 const FOLD_KEY = 'eisss.nav.open'
 function Section({ s, page, badges }: { s: NavSection; page: string; badges: Record<string, number> }) {
   const inside = s.entries.some((e) => e.label === page || e.items?.includes(page) || e.views?.includes(page))
-  const [open, setOpen] = useState(() => !s.collapsible || inside || localStorage.getItem(`${FOLD_KEY}.${s.title}`) === '1')
+  const [open, setOpen] = useState(() => !s.collapsible || inside || storage.get(`${FOLD_KEY}.${s.title}`) === '1')
   useEffect(() => { if (inside) setOpen(true) }, [inside])
-  const toggle = () => { setOpen(!open); try { localStorage.setItem(`${FOLD_KEY}.${s.title}`, open ? '0' : '1') } catch { /* private mode */ } }
+  const toggle = () => { setOpen(!open); storage.set(`${FOLD_KEY}.${s.title}`, open ? '0' : '1') }
   const entries = s.entries.map((e) => {
     if (e.items) return <Group key={e.label} entry={e} page={page} badges={badges} />
     const on = e.label === page || !!e.views?.includes(page)
     return (
-      <a key={e.label} href={href(e.label)} aria-current={on ? 'page' : undefined} className={link(on)}>
+      <a key={e.label} href={href(e.views?.[0] ?? e.label)} aria-current={on ? 'page' : undefined} className={link(on)}>
         <e.icon size={18} aria-hidden className="shrink-0" />
         <span className="truncate">{nameOf(e.label)}</span>
       </a>
@@ -101,11 +102,13 @@ function SearchButton() {
 function Links() {
   const page = usePage()
   const badges = useBadges()
+  const { can } = useSession()
+  const nav = useMemo(() => visibleNav(can), [can])
   return (
     <>
       <div className="px-3 pb-3"><SearchButton /></div>
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        {NAV.map((s, i) => <Section key={s.title ?? i} s={s} page={page} badges={badges} />)}
+        {nav.map((s, i) => <Section key={s.title ?? i} s={s} page={page} badges={badges} />)}
       </nav>
       <Foot />
     </>
@@ -131,7 +134,7 @@ export default function Sidebar() {
           <button type="button" aria-label="Open menu" onClick={() => drawer.current?.showModal()} className="grid size-11 place-items-center rounded-box border border-line bg-card"><Menu size={18} /></button>
         </span>
       </div>
-      {/* A click on the dialog itself is a click on the backdrop. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape */}
       <dialog ref={drawer} aria-label="Menu" className="drawer lg:hidden" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between py-2 pl-4 pr-2">

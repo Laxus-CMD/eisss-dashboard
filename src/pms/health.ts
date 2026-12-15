@@ -1,12 +1,13 @@
 // How a project is doing, from its own records. The dashboard and the Projects page both read this, so they always agree.
-import { PHASES, TODAY, type Db, type Milestone, type Phase, type Project } from './model'
+import { PHASES, type Db, type Milestone, type Phase, type Project } from './model'
+import { today } from './clock'
 import { actualsByLine, budgetHealth, invoiceStatus, phaseStatus, projectBudget, projectSpend, type Health } from './rules'
 
 export type HealthState = 'Healthy' | 'At risk' | 'Critical'
 export const HEALTH_STATES: HealthState[] = ['Healthy', 'At risk', 'Critical']
 
 /** A phase that should have ended by today and has not. */
-export const isLate = (ph: Phase) => phaseStatus(ph) !== 'Completed' && !!ph.plannedEnd && ph.plannedEnd < TODAY
+export const isLate = (ph: Phase) => phaseStatus(ph) !== 'Completed' && !!ph.plannedEnd && ph.plannedEnd < today()
 export const phaseName = (ph: Phase) => PHASES.find((x) => x.id === ph.phaseId)?.name ?? ph.phaseId
 
 export type Facts = {
@@ -42,10 +43,10 @@ export function projectFacts(db: Db, p: Project, actuals = actualsByLine(db)): F
     budget, spent, budgetState, over, latePhases,
     used: budget ? spent / budget : 0,
     actual: p.phases.filter((ph) => phaseStatus(ph) === 'Completed').length / n,
-    plan: p.phases.filter((ph) => ph.plannedEnd && ph.plannedEnd <= TODAY).length / n,
+    plan: p.phases.filter((ph) => ph.plannedEnd && ph.plannedEnd <= today()).length / n,
     phase: current ? phaseName(current) : '',
     state: p.status !== 'In Progress' ? null : over && latePhases ? 'Critical' : over || latePhases ? 'At risk' : 'Healthy',
     next: milestones.filter((m) => m.status !== 'Completed').sort((a, b) => a.due.localeCompare(b.due))[0],
-    overdueInvoices: milestones.flatMap((m) => m.invoices).filter((i) => i.due < TODAY && ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i))).length,
+    overdueInvoices: milestones.flatMap((m) => m.invoices).filter((i) => i.due < today() && ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i))).length,
   }
 }
