@@ -11,6 +11,10 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - reports: Move portfolio panels from the dashboard to the pages that own them (#12) (a372c74)
 - dashboard: Add a visual Overview and My work, one for each kind of role (#4) (449879c)
 
+### Changed
+
+- Split files over 350 lines (#14) (d5e3557)
+
 ### Fixed
 
 - tasks: Keep project names in view on the timeline (#13) (baa6bfa)
