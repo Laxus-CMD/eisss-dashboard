@@ -1,0 +1,45 @@
+# Records every commit that reaches main under "Unreleased" in CHANGELOG.md.
+# Commits pushed with the workflow token do not start workflows, so this never triggers itself.
+name: Changelog
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Record new commits
+        run: node scripts/changelog.mjs
+      - name: Commit CHANGELOG.md
+        run: |
+          if git diff --quiet -- CHANGELOG.md; then echo "Nothing to commit."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "chore(changelog): record ${GITHUB_SHA::7}"
+          # Someone may have pushed meanwhile. Rebase and record their commits too, then retry.
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git reset --hard origin/main
+            node scripts/changelog.mjs
+            if git diff --quiet -- CHANGELOG.md; then exit 0; fi
+            git add CHANGELOG.md
+            git commit -m "chore(changelog): record ${GITHUB_SHA::7}"
+          done
+          exit 1

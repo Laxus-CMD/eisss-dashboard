@@ -1,0 +1,61 @@
+# Cuts a version from "Unreleased": dates the changelog, bumps package.json, adds a row to docs/VERSIONS.md,
+# tags vX.Y.Z and publishes a GitHub release. Started by hand from the Actions tab.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 0.3.0. Leave empty to pick it from the commit types.
+        required: false
+        default: ''
+      dry_run:
+        description: Only show the version and notes. Change nothing.
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Catch up the changelog
+        run: node scripts/changelog.mjs
+      - name: Show the release
+        if: ${{ inputs.dry_run }}
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: node scripts/release.mjs --dry-run | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Write the release
+        id: rel
+        if: ${{ !inputs.dry_run }}
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: node scripts/release.mjs --notes-out "$RUNNER_TEMP/notes.md"
+      - name: Commit, tag and publish
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md package.json package-lock.json docs/VERSIONS.md
+          git commit -m "release: $TAG"
+          git tag -a "$TAG" -m "$TAG"
+          git push origin HEAD:main
+          git push origin "$TAG"
+          gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

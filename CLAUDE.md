@@ -1,0 +1,19 @@
+# EISSS dashboard
+
+React 18, TypeScript and Vite prototype. No backend: the PMS tabs keep one sample database in localStorage through `src/pms/store.ts`. Business rules live in `src/pms/rules.ts`, the model and sample data in `src/pms/model.ts`.
+
+## Commits and the changelog
+
+- Commit subjects follow conventional commits: `type(scope): description`, with types `feat fix perf refactor security revert docs style test build ci chore`. Add `!` for a breaking change. `npm install` installs a commit-msg hook that checks this, and PR titles are checked in CI because squash merging makes the title the commit.
+- Every commit on `main` is recorded in `CHANGELOG.md` by the Changelog workflow. Do not hand-edit released sections.
+- After any commit, push or merge you make, run the `release-scribe` agent so the Unreleased notes stay readable. Commit its edit as `docs(changelog): ...`.
+- Versions are cut only through the Release workflow (Actions tab). Do not tag or bump `package.json` by hand.
+- Never add AI attribution or Co-Authored-By lines to commits or PRs.
+
+## Checks
+
+`npm run check:tokens` keeps styles on the design scale in `src/design/tokens.ts`. Run it with `npx tsc --noEmit` before committing.
+
+## Style
+
+User-facing text: short plain sentences, no em dashes, no Oxford commas. Dropdowns use the themed `Picker` (`src/components/Picker.tsx`), never a native `<select>`.
