@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Invoice, type Liquidation, type Phase, type User } from './model'
-import { budgetHealth, csvSafe, budgetLinesRemovedInUse, canMove, projectChildren, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
+import { budgetHealth, csvSafe, budgetLinesRemovedInUse, canMove, projectChildren, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, submitAllowed, timelineSummary, validateStep, type Draft } from './rules'
 
 describe('timeline math', () => {
   it('counts both ends of a span', () => {
@@ -224,4 +224,13 @@ describe('CSV export', () => {
     expect(csvSafe(-500)).toBe('-500')
     expect(csvSafe('Pump overhaul')).toBe('Pump overhaul')
   })
+})
+
+describe('submitAllowed', () => {
+  const history = [{ action: 'Created', by: 'u1' }]
+  const none = () => false
+  it('lets the preparer submit', () => expect(submitAllowed(history, 'u1', none)).toBe(true))
+  it('refuses someone else', () => expect(submitAllowed(history, 'u2', none)).toBe(false))
+  it('lets full access submit anything', () => expect(submitAllowed(history, 'u2', (p) => p === 'super.users')).toBe(true))
+  it('allows a document with no recorded preparer', () => expect(submitAllowed([], 'u2', none)).toBe(true))
 })
