@@ -6,6 +6,10 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 ## Unreleased
 
+### Changed
+
+- store: Index lookups by id, keep can stable and add a storage seam (#6) (9db527c)
+
 ### Fixed
 
 - changelog: Record ci and fix commits scoped to the changelog (#2) (619fbdc)
