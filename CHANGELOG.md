@@ -23,6 +23,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 - Open every page with full access in the smoke test (#10) (b15b6d6)
 - perf: Measure the app with 2,000 projects and 5,000 cost entries (#11) (cb076a7)
+- Fail when a page loads with the first screen (#15) (131bbc7)
 
 ## [0.3.0] - 2026-12-15
 
