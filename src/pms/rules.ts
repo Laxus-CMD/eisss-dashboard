@@ -1,5 +1,5 @@
 // Business rules from the report (sections 6, 7, 11 and the rebuild blueprint in 16.2).
-import type { CostEntry, Db, DocLine, DocStatus, Invoice, Liquidation, PaymentRequest, Phase, Project, Settings } from './model'
+import type { CostEntry, Db, DocLine, DocStatus, Invoice, Liquidation, PaymentRequest, Phase, Project, Settings, User } from './model'
 import { TODAY, WO_PREFIX } from './model'
 
 const DAY = 86_400_000
@@ -154,6 +154,31 @@ export function canMove(kind: DocKind, action: string, doc: { status: DocStatus;
     if (m.sod === 'endorser' && (s.preparer === userId || s.submitter === userId)) return { ok: false, why: 'You prepared this document. Someone else must approve it.' }
   }
   return { ok: true }
+}
+
+// ----- Users and roles -----
+
+export const FULL_ACCESS = 'super.users'
+export const isAdminRole = (db: Db, roleId: string) => !!db.roles.find((r) => r.id === roleId)?.permissions.includes(FULL_ACCESS)
+const otherActiveAdmins = (db: Db, userId: string) => db.users.filter((u) => u.id !== userId && u.active && isAdminRole(db, u.roleId)).length
+
+/** Why the actor may not manage this user at all (edit, deactivate, delete), or '' when they may. Only an admin manages an admin. */
+export function userManageBlocked(db: Db, actorIsAdmin: boolean, target: User) {
+  return isAdminRole(db, target.roleId) && !actorIsAdmin ? 'Only a user with full access can change a user with full access.' : ''
+}
+
+/** Why the user cannot be given this role, or '' when they can. `target` is the saved user, undefined for a new one. */
+export function roleChangeBlocked(db: Db, actor: { id: string; isAdmin: boolean }, target: User | undefined, roleId: string) {
+  if (target && target.roleId === roleId) return ''
+  if (target && target.id === actor.id) return 'You cannot change your own role. Ask another admin.'
+  if (isAdminRole(db, roleId) && !actor.isAdmin) return 'Only a user with full access can give full access.'
+  if (target && isAdminRole(db, target.roleId) && target.active && otherActiveAdmins(db, target.id) === 0) return 'This is the last active user with full access. Give someone else full access first.'
+  return ''
+}
+
+/** Why the user cannot be deactivated or deleted without locking everyone out of user and role management, or ''. */
+export function lastAdminBlocked(db: Db, target: User) {
+  return target.active && isAdminRole(db, target.roleId) && otherActiveAdmins(db, target.id) === 0 ? 'This is the last active user with full access. Give someone else full access first.' : ''
 }
 
 /** Approved and completed documents are locked. */
