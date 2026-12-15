@@ -13,6 +13,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 ### Changed
 
 - store: Index lookups by id, keep can stable and add a storage seam (#6) (9db527c)
+- clock: Read today from one clock module (#8) (5dcba95)
 
 ### Fixed
 
