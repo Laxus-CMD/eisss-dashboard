@@ -7,6 +7,7 @@ import { invoiceStatus, liquidationTotals, nextNumber, submitAllowed, SUBMIT_WHY
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
+import { Receivables } from '../../components/dashboard/panels'
 import { IconBtn } from './Projects'
 import Picker from '../../components/Picker'
 
@@ -190,6 +191,7 @@ export function Milestones() {
         <Tile label="Outstanding" value={shortPeso(outstanding)} />
         <Tile label="Overdue invoices" value={String(overdue.length)} tone={overdue.length ? 'late' : undefined} note={overdue.length ? shortPeso(sum(overdue, (i) => i.amount - paidOn(i))) : 'None'} />
       </Tiles>
+      <Receivables />
       <Toolbar>
         <Select label="Project" value={projectId} onChange={(v) => setProjectId(v)} options={active.map((p) => ({ value: p.id, label: `${p.woNumber} · ${p.name}` }))} className="min-w-[260px] flex-1 sm:max-w-md" />
       </Toolbar>

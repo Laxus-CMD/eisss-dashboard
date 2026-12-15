@@ -15,9 +15,9 @@ const pct = (n: number) => `${Math.round(n * 100)}%`
 
 export function Frame({ title, note, link, children, className }: { title: string; note?: ReactNode; link?: { to: string; label: string }; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cn('tray-body flex flex-col sm:p-6', className)}>
-      <div className="mb-6 flex items-start justify-between gap-3">
-        <div className="min-w-0"><h2 className="text-base font-semibold">{title}</h2>{note && <p className="text-xs text-mute">{note}</p>}</div>
+    <section aria-label={title} className={cn('surface flex flex-col', className)}>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0"><h2 className="card-title">{title}</h2>{note && <p className="text-xs text-mute">{note}</p>}</div>
         {link && <a href={link.to} className="shrink-0 text-sm text-mute hover:text-ink">{link.label}</a>}
       </div>
       {children}
