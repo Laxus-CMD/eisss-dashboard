@@ -31,6 +31,29 @@ export function Cashflow() {
   )
 }
 
+/** Approved spend for each month. */
+export function SpendByMonth() {
+  const { cash } = useMetrics()
+  const last = cash[cash.length - 1]?.month
+  return (
+    <section aria-label="Spending by month" className="surface flex flex-col">
+      <h2 className="card-title">Spending by month</h2>
+      <p className="text-xs text-mute">Approved cost entries, last {cash.length} months</p>
+      <div className="mt-4 h-64" role="img" aria-label={cash.map((d) => `${d.month}: ${shortPeso(d.spend)}`).join('; ')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={cash} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap="28%">
+            <CartesianGrid vertical={false} stroke={GRID} />
+            <XAxis dataKey="month" {...axis} />
+            <YAxis {...axis} width={52} tickFormatter={shortPeso} />
+            <Tooltip cursor={{ fill: 'rgb(var(--paper))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={label === last ? `${label} (to date)` : String(label)} rows={[['Spent', peso(Number(payload[0]!.value))]]} /> : null} />
+            <Bar dataKey="spend" name="Spent" fill={COLLECTED} radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
+  )
+}
+
 /** Share of budget spent on the biggest projects in progress, with the 100% line drawn in. */
 export function BudgetUse() {
   const m = useMetrics()
@@ -38,7 +61,7 @@ export function BudgetUse() {
   const top = Math.ceil(Math.max(110, ...rows.map((r) => r.pct)) / 25) * 25
   const ticks = Array.from({ length: top / 25 + 1 }, (_, i) => i * 25)
   return (
-    <section aria-label="Budget used, largest projects" className="tray-body flex flex-col sm:p-6 lg:col-span-2">
+    <section aria-label="Budget used, largest projects" className="surface flex flex-col">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-base font-semibold">Budget used, largest projects</h2><p className="text-xs text-mute">Approved spend as a share of each budget</p></div>
         <p className="flex flex-wrap gap-4 text-xs text-mute">

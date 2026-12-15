@@ -3,7 +3,7 @@ import {
   FolderKanban, ListChecks, Plus, Receipt, Search, Target, TrendingDown, TrendingUp, Wallet, type LucideIcon,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { cn, daysBetween, formatDay, storage } from '../lib'
+import { cn, daysBetween, formatDay } from '../lib'
 import { href } from '../nav'
 import { TODAY } from '../pms/model'
 import { peso, shortPeso } from '../pms/rules'
@@ -11,13 +11,12 @@ import { useSession } from '../pms/store'
 import { APPROVAL_PAGES, useWaitingForMe, type ApprovalPage } from '../pms/waiting'
 import { openCommandMenu, SHORTCUT } from './CommandMenu'
 import Folder, { MARKS } from './dashboard/Folder'
-import { BudgetBurn, RiskMatrix, ScheduleStrip, STATE_FILL, STATE_TEXT, Workload } from './dashboard/Insights'
+import { STATE_FILL, STATE_TEXT } from './dashboard/Insights'
 import { FilterContext, HEALTH_STATES, useFilter, useManagers, useMetrics, type Attention, type DashFilter, type ProjectRow } from './dashboard/metrics'
 import Picker from './Picker'
 
 // The chart library is large, so charts load after the rest of the page is on screen.
 const Cashflow = lazy(() => import('./DashboardCharts').then((m) => ({ default: m.Cashflow })))
-const BudgetUse = lazy(() => import('./DashboardCharts').then((m) => ({ default: m.BudgetUse })))
 
 const pct = (n: number) => `${Math.round(n * 100)}%`
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -175,60 +174,6 @@ function StatusMix() {
           </li>
         ))}
       </ul>
-    </Tray>
-  )
-}
-
-/** A half ring: how much of the planned work is done, with a tick where the plan says it should be. */
-function Gauge({ value, plan }: { value: number; plan: number }) {
-  const r = 52, len = Math.PI * r
-  const at = (f: number) => { const a = Math.PI * (1 - f); return [60 + r * Math.cos(a), 62 - r * Math.sin(a)] as const }
-  const [px, py] = at(plan), [qx, qy] = [60 + (r + 9) * Math.cos(Math.PI * (1 - plan)), 62 - (r + 9) * Math.sin(Math.PI * (1 - plan))]
-  return (
-    <svg viewBox="0 0 120 70" className="h-24 w-auto shrink-0" role="img" aria-label={`${pct(value)} done, plan ${pct(plan)}`}>
-      <path d="M8 62a52 52 0 0 1 104 0" fill="none" stroke="rgb(var(--paper))" strokeWidth="10" strokeLinecap="round" />
-      <path d="M8 62a52 52 0 0 1 104 0" fill="none" stroke="rgb(var(--ink))" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${len * value} ${len}`} className="transition-[stroke-dasharray] duration-500" />
-      <line x1={px} y1={py} x2={qx} y2={qy} stroke="rgb(var(--late))" strokeWidth="2.5" strokeLinecap="round" />
-      <text x="60" y="56" textAnchor="middle" className="num fill-ink text-xl font-semibold">{pct(value)}</text>
-    </svg>
-  )
-}
-
-function SchedulePerf() {
-  const m = useMetrics()
-  const behind = m.rows.length - m.onPlan
-  const list: [string, number, string][] = [['On plan', m.onPlan, 'bg-good-mark'], ['Behind plan', behind, 'bg-soon-mark'], ['Phase past due', m.overdue, 'bg-late']]
-  return (
-    <Tray title="Schedule performance" icon={Clock} action={<TrayLink to={href('Gantt')}>Timeline</TrayLink>}>
-      <div className="flex items-center gap-4">
-        <div className="text-center"><Gauge value={m.completion.actual} plan={m.completion.plan} /><p className="text-xs text-mute">phases done · <span className="text-late">plan {pct(m.completion.plan)}</span></p></div>
-        <ul className="min-w-0 flex-1 divide-y divide-line">
-          {list.map(([k, v, c]) => (
-            <li key={k} className="flex items-center gap-2 py-2"><span aria-hidden className={cn('h-4 w-1 rounded-full', c)} /><span className="num w-8 text-sm font-semibold">{v}</span><span className="truncate text-xs text-mute">{k}</span></li>
-          ))}
-        </ul>
-      </div>
-    </Tray>
-  )
-}
-
-function BudgetHealth() {
-  const m = useMetrics()
-  const rows = [
-    { k: 'Under budget', v: m.budgetStates['Under Budget'], c: 'bg-side text-ink' },
-    { k: 'On track', v: m.budgetStates['On Track'], c: 'bg-good-bg text-good' },
-    { k: 'Over budget', v: m.budgetStates['Over Budget'], c: 'bg-late-bg text-late' },
-  ]
-  return (
-    <Tray title="Budget health" icon={Wallet} action={<TrayLink to={href('Variance Reports')}>Variance</TrayLink>}>
-      <ul className="grid gap-1">
-        {rows.map((r) => (
-          <li key={r.k} className={cn('flex items-center justify-between rounded-inset px-3 py-2', r.c)}>
-            <span className="num text-xl font-semibold">{r.v}</span><span className="text-xs font-medium">{r.k}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="num mt-3 text-xs text-mute">{shortPeso(m.budget.spent)} spent of {shortPeso(m.budget.total)} across {plural(m.rows.length, 'project')} in progress</p>
     </Tray>
   )
 }
@@ -456,68 +401,6 @@ function Upcoming() {
   )
 }
 
-/** Unpaid invoices: one row of five cells, darker the older the money. */
-function Receivables() {
-  const m = useMetrics()
-  const max = Math.max(1, ...m.aging.map((a) => a.amount))
-  return (
-    <Tray title="Receivables" icon={Receipt} action={<TrayLink to={href('Project Milestones')}>Billing</TrayLink>}>
-      <p className="flex items-baseline gap-2"><span className="num text-2xl font-semibold tracking-tight">{shortPeso(m.receivable)}</span><span className="text-sm text-mute">unpaid</span></p>
-      <div className="mt-4 grid grid-cols-5 gap-1" role="img" aria-label={m.aging.map((a) => `${a.name} days: ${shortPeso(a.amount)}`).join(', ')}>
-        {m.aging.map((a, i) => (
-          <div key={a.name} title={`${a.name}: ${peso(a.amount)}, ${plural(a.count, 'invoice')}`}>
-            <div className="flex h-16 items-end rounded-inset bg-paper">
-              <div className={cn('grow-in w-full rounded-inset', i === 0 ? 'bg-silver' : 'bg-late')} style={{ height: `${Math.max(a.amount ? 8 : 0, (a.amount / max) * 100)}%`, opacity: i === 0 ? 1 : 0.35 + i * 0.16 }} />
-            </div>
-            <p className="mt-1 text-center text-xs text-mute">{a.name}</p>
-            <p className="num text-center text-xs font-medium">{a.amount ? shortPeso(a.amount) : '—'}</p>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-mute">Days past the due date</p>
-    </Tray>
-  )
-}
-
-// ---------- G. Analytics ----------
-
-type Tab = 'risk' | 'budget' | 'people'
-const TABS: { id: Tab; label: string }[] = [{ id: 'risk', label: 'Risk and schedule' }, { id: 'budget', label: 'Budget' }, { id: 'people', label: 'Workload' }]
-
-function Analytics() {
-  const [tab, setTab] = useState<Tab>('risk')
-  const [open, setOpen] = useState(() => storage.get('eisss.dash.analytics') !== 'closed')
-  useEffect(() => storage.set('eisss.dash.analytics', open ? 'open' : 'closed'), [open])
-  return (
-    <section aria-labelledby="an-h" className="tray">
-      <header className="tray-head flex-wrap">
-        <BarChart3 size={16} aria-hidden />
-        <h2 id="an-h" className="mr-2">Analytics</h2>
-        {open && (
-          <div role="tablist" aria-label="Analytics" className="flex gap-1">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls="an-panel" onClick={() => setTab(t.id)}
-                className={cn('min-h-8 rounded-inset px-3 text-xs font-medium transition-colors', tab === t.id ? 'bg-card text-ink' : 'text-mute hover:text-ink')}>{t.label}</button>
-            ))}
-          </div>
-        )}
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-mark px-2 text-xs font-medium text-ink hover:bg-card">
-          {open ? 'Collapse' : 'Expand'}<ChevronDown size={14} aria-hidden className={cn('transition-transform duration-300', open && 'rotate-180')} />
-        </button>
-      </header>
-      <div className={cn('grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
-        <div className="min-h-0 overflow-hidden">
-          <div id="an-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="grid gap-1 lg:grid-cols-2 xl:grid-cols-3">
-            {tab === 'risk' && <><RiskMatrix /><ScheduleStrip /><BudgetBurn /></>}
-            {tab === 'budget' && <Suspense fallback={<Skeleton className="h-96 lg:col-span-2" />}><BudgetUse /><BudgetBurn /></Suspense>}
-            {tab === 'people' && <><Workload kind="managers" /><Workload kind="leads" /></>}
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 // ---------- Page ----------
 
 /** One screen: headline figures, the way into each workspace, the state of the portfolio, then what needs doing. */
@@ -530,11 +413,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <Kpis />
           <Workspaces />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <StatusMix />
-            <SchedulePerf />
-            <div className="md:col-span-2 xl:col-span-1"><BudgetHealth /></div>
-          </div>
+          <StatusMix />
           {/* Mobile puts the queue first: what needs doing comes before the chart. */}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-12">
             <div className="max-lg:order-2 lg:col-span-8 [&>section]:h-full"><Money /></div>
@@ -542,9 +421,8 @@ export default function Dashboard() {
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-12">
             <div className="lg:col-span-8"><Projects /></div>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:col-span-4 lg:grid-cols-1"><Upcoming /><Receivables /></div>
+            <div className="lg:col-span-4"><Upcoming /></div>
           </div>
-          <Analytics />
         </div>
       </div>
     </FilterContext.Provider>

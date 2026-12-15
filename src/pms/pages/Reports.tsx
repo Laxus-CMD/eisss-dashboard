@@ -8,6 +8,7 @@ import { actualsByLine, budgetHealth, downloadCsv, durationDays, invoiceStatus, 
 import { nameOf, useSession } from '../store'
 import { CsvButton, day, Empty, PageHead, SearchBox, Select, Status, Table, Tile, Tiles, Toolbar } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
+import { PortfolioPanels, WorkloadPanels } from '../../components/dashboard/panels'
 
 const PrintButton = () => <button type="button" className="btn" onClick={() => window.print()}><Printer size={15} aria-hidden />Export PDF</button>
 const pct = (n: number) => `${n > 0 ? '+' : ''}${(n * 100).toFixed(1)}%`
@@ -105,6 +106,7 @@ export function VarianceReports() {
         { key: 'rate', label: 'Headroom', align: 'right', render: (r) => pct(r.rate), sort: (r) => r.rate },
         { key: 'h', label: 'Health', render: (r) => <Status s={r.health} />, sort: (r) => r.health },
       ]} />
+      <PortfolioPanels />
     </div>
   )
 }
@@ -183,6 +185,7 @@ export function ProjectComparison() {
           </div>
         </>
       )}
+      <WorkloadPanels />
     </div>
   )
 }
