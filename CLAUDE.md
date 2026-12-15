@@ -12,7 +12,7 @@ React 18, TypeScript and Vite prototype. No backend: the PMS tabs keep one sampl
 
 ## Checks
 
-`npm run check` runs lint, typecheck, the token check and the tests. CI runs the same plus `npm run build` on every PR. Tests live next to the code (`src/pms/*.test.ts`, `scripts/lib/*.test.mjs`). A bug fix comes with a test that failed before it. `npm run check:tokens` keeps styles on the design scale in `src/design/tokens.ts`.
+`npm run check` runs lint, typecheck, the token check and the tests. CI runs the same plus `npm run build` on every PR. `npm run perf` prints timings with 2,000 projects and 5,000 cost entries next to the normal sample. CI does not run it. Tests live next to the code (`src/pms/*.test.ts`, `scripts/lib/*.test.mjs`). A bug fix comes with a test that failed before it. `npm run check:tokens` keeps styles on the design scale in `src/design/tokens.ts`.
 
 ## Style
 
