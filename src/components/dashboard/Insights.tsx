@@ -5,9 +5,7 @@ import { peso, shortPeso } from '../../pms/rules'
 import { HEALTH_STATES, useMetrics, type HealthState, type Person } from './metrics'
 
 // Health is state, so it wears the status colors, each with a word beside it.
-export const STATE_FILL: Record<HealthState, string> = { Healthy: 'bg-good-mark', 'At risk': 'bg-soon-mark', Critical: 'bg-late' }
-export const STATE_TEXT: Record<HealthState, string> = { Healthy: 'text-good', 'At risk': 'text-soon', Critical: 'text-late' }
-export const STATE_CHIP: Record<HealthState, string> = { Healthy: 'bg-good-bg text-good', 'At risk': 'bg-soon-bg text-soon', Critical: 'bg-late-bg text-late' }
+const STATE_FILL: Record<HealthState, string> = { Healthy: 'bg-good-mark', 'At risk': 'bg-soon-mark', Critical: 'bg-late' }
 const STATE_RGB: Record<HealthState, string> = { Healthy: 'var(--good-mark)', 'At risk': 'var(--soon-mark)', Critical: 'var(--late)' }
 /** Money waiting for approval: the same ink, drawn as a texture so it never reads as spent. */
 const PENDING: CSSProperties = { backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--mute) / 0.7) 0 2px, transparent 2px 5px)' }

@@ -5,7 +5,7 @@ import { addDays, PAYMENT_METHODS, type Invoice, type LiqLine, type LiqStatus, t
 import { today } from '../clock'
 import { invoiceStatus, liquidationTotals, nextNumber, submitAllowed, SUBMIT_WHY, paidOn, peso, shortPeso, signers, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col } from '../ui'
+import { Ask, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
 import { axis, ChartTip, GRID, legendText } from './chartkit'
 import { Receivables } from '../../components/dashboard/panels'
 import { IconBtn } from './Projects'
@@ -176,6 +176,7 @@ export function Milestones() {
   const billed = active.filter((p) => db.milestones.some((m) => m.projectId === p.id))
   const [projectId, setProjectId] = useState(billed.find((p) => p.status === 'In Progress')?.id ?? billed[0]?.id ?? active[0]?.id ?? '')
   const [ask, setAsk] = useState<null | { kind: 'milestone' } | { kind: 'invoice'; m: Milestone } | { kind: 'payment'; inv: Invoice; m: Milestone }>(null)
+  useDeepLink({ open: (id) => (active.some((p) => p.id === id) ? setProjectId(id) : toast('That project no longer exists.')) })
   const list = db.milestones.filter((m) => m.projectId === projectId).sort((a, b) => a.due.localeCompare(b.due))
   const allInv = db.milestones.flatMap((m) => m.invoices)
   const outstanding = sum(allInv.filter((i) => i.stored !== 'Cancelled' && i.stored !== 'Draft'), (i) => i.amount - paidOn(i))

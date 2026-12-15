@@ -1,35 +1,12 @@
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { peso, shortPeso, type Health } from '../pms/rules'
 import { axis, ChartTip, GRID, MUTE } from '../pms/pages/chartkit'
-import { useFilter, useMetrics } from './dashboard/metrics'
+import { useMetrics } from './dashboard/metrics'
 
-// Monochrome: money out is a light grey, money in is graphite. The legend names both.
-export const SPEND = 'rgb(var(--silver))'
-export const COLLECTED = 'rgb(var(--ink))'
+// Monochrome: one series, in ink.
+const COLLECTED = 'rgb(var(--ink))'
 const HEALTH_FILL: Record<Health, string> = { 'Over Budget': 'rgb(var(--late))', 'On Track': 'rgb(var(--good-mark))', 'Under Budget': 'rgb(var(--silver))' }
 const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** Approved spend against money collected, one month per pair, on one axis. Bars ease to new values when the period or manager changes. */
-export function Cashflow() {
-  const m = useMetrics()
-  const { months } = useFilter()
-  const data = m.cash
-  const last = data[data.length - 1]?.month
-  return (
-    <div className="h-64" role="img" aria-label={data.map((d) => `${d.month}: spent ${shortPeso(d.spend)}, collected ${shortPeso(d.collected)}`).join('; ')}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barGap={2} barCategoryGap={months === 12 ? '22%' : '32%'}>
-          <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="2 4" />
-          <XAxis dataKey="month" {...axis} />
-          <YAxis {...axis} width={52} tickFormatter={shortPeso} />
-          <Tooltip cursor={{ fill: 'rgb(var(--paper))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={label === last ? `${label} (to date)` : String(label)} rows={[['Spent', peso(Number(payload[0]!.value)), SPEND], ['Collected', peso(Number(payload[1]!.value)), COLLECTED], ['Net', peso(Number(payload[1]!.value) - Number(payload[0]!.value))]]} /> : null} />
-          <Bar dataKey="spend" name="Spent" fill={SPEND} radius={[4, 4, 0, 0]} isAnimationActive={!calm()} animationDuration={300} />
-          <Bar dataKey="collected" name="Collected" fill={COLLECTED} radius={[4, 4, 0, 0]} isAnimationActive={!calm()} animationDuration={300} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
 
 /** Approved spend for each month. */
 export function SpendByMonth() {
