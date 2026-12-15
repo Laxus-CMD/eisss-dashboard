@@ -1,8 +1,12 @@
-import { AlertTriangle, Check, Eye, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { AlertTriangle, Check, Download, Eye, FileText, Pencil, Search, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '../../lib'
+import { href } from '../../nav'
+import Menu, { type MenuItem } from '../../components/Menu'
+import { Avatar, BudgetBar, HealthTag, PhaseStrip, PlanBar, pct, shortDay } from '../../components/project/Signals'
+import { isLate, phaseName, projectFacts, type Facts } from '../health'
 import { ACCOUNT_TYPE_ORDER, BUDGET_GROUPS, CLASSIFICATIONS, DEPARTMENT_GROUPS, LEAD_UNITS, PAYMENT_TERMS, PHASES, PRIORITIES, PROJECT_STATUSES, TODAY, WO_TYPES, type BudgetLine, type CapOp, type Db, type Phase, type Project } from '../model'
-import { actualsByLine, budgetHealth, docTotal, downloadCsv, durationText, invoiceStatus, nextWoNumber, overlaps, paidOn, peso, phaseStatus, projectBudget, projectChildren, projectSpend, STEP_FIELDS, sum, timelineSummary, validateStep, type Draft, type Errors } from '../rules'
+import { actualsByLine, budgetHealth, docTotal, downloadCsv, durationText, invoiceStatus, nextWoNumber, overlaps, paidOn, peso, phaseStatus, shortPeso, projectBudget, projectChildren, projectSpend, STEP_FIELDS, sum, timelineSummary, validateStep, type Draft, type Errors } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, Chip, CsvButton, day, Dl, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
 import Picker from '../../components/Picker'
@@ -15,59 +19,162 @@ const blank = (): Draft => ({
   managerId: '', proponentId: '', procurementContact: '', endUserContact: '', leadTime: '', leadUnit: '', kickoff: '', phases: [], status: 'Planned', priority: 'Medium', budgets: [],
 })
 
+type View = 'mine' | 'risk' | 'billing' | 'planned' | 'all'
+const VIEWS: { id: View; label: string }[] = [{ id: 'mine', label: 'My projects' }, { id: 'risk', label: 'At risk' }, { id: 'billing', label: 'Billing due' }, { id: 'planned', label: 'Planned' }, { id: 'all', label: 'All' }]
+const STATUS_ORDER = { 'In Progress': 0, Planned: 1, Completed: 2 }
+const RISK_ORDER = { Critical: 0, 'At risk': 1, Healthy: 2 }
+const soon = new Date(Date.parse(`${TODAY}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10)
+
+function useWide(query = '(min-width: 1280px)') {
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const m = window.matchMedia(query)
+    const on = () => setWide(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [query])
+  return wide
+}
+
+/**
+ * Projects: saved views instead of filter menus, one line per project, and a detail pane beside the list.
+ * Click a row (or arrow up and down) to read a project without leaving the list. Edit and Delete live in the pane's menu.
+ */
 export default function Projects() {
-  const { db, can } = useSession()
+  const { db, can, employee } = useSession()
+  const [view, setView] = useState<View>(employee?.isProjectManager ? 'mine' : 'all')
   const [q, setQ] = useState('')
-  const [status, setStatus] = useState<'' | Project['status']>('')
-  const [cls, setCls] = useState<'' | Project['classification']>('')
+  const [sel, setSel] = useState<string | null>(null)
   const [open, setOpen] = useState<{ mode: Mode; id?: string } | null>(null)
   const [del, setDel] = useState<Project | null>(null)
-  useDeepLink({ new: () => can('projects.create') && setOpen({ mode: 'create' }), open: (id) => setOpen({ mode: 'view', id }) })
-  const actuals = useMemo(() => actualsByLine(db), [db])
+  const wide = useWide()
+  const list = useRef<HTMLUListElement>(null)
+  useDeepLink({ new: () => can('projects.create') && setOpen({ mode: 'create' }), open: (id) => setSel(id) })
 
   const live = db.projects.filter((p) => !p.archived)
+  const facts = useMemo(() => { const a = actualsByLine(db); return new Map(db.projects.map((p) => [p.id, projectFacts(db, p, a)])) }, [db])
+  const f = (p: Project) => facts.get(p.id)!
+  const mine = (p: Project) => !!employee && (p.managerId === employee.id || p.proponentId === employee.id) && p.status !== 'Completed'
+  const test: Record<View, (p: Project) => boolean> = {
+    mine,
+    risk: (p) => f(p).state === 'At risk' || f(p).state === 'Critical',
+    billing: (p) => f(p).overdueInvoices > 0 || (!!f(p).next && f(p).next!.due <= soon),
+    planned: (p) => p.status === 'Planned',
+    all: () => true,
+  }
   const needle = q.trim().toLowerCase()
-  const rows = live.filter((p) => (!status || p.status === status) && (!cls || p.classification === cls) && (!needle || `${p.woNumber} ${p.name} ${nameOf.customer(db, p.customerId)} ${nameOf.emp(db, p.managerId)}`.toLowerCase().includes(needle)))
-    .sort((a, b) => b.woDate.localeCompare(a.woDate))
-  const budget = sum(rows, projectBudget)
-  const spent = sum(rows, (p) => projectSpend(db, p, actuals))
-  const over = rows.filter((p) => budgetHealth(projectBudget(p), projectSpend(db, p, actuals), db.settings) === 'Over Budget')
+  const rows = live.filter(test[view]).filter((p) => !needle || `${p.woNumber} ${p.name} ${p.classification} ${p.status} ${nameOf.customer(db, p.customerId)} ${nameOf.emp(db, p.managerId)} ${nameOf.emp(db, p.proponentId)}`.toLowerCase().includes(needle))
+    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || RISK_ORDER[f(a).state ?? 'Healthy'] - RISK_ORDER[f(b).state ?? 'Healthy'] || b.woDate.localeCompare(a.woDate))
+  const chosen = sel ? live.find((p) => p.id === sel) : undefined
+  const pane = !!chosen && wide
 
-  const cols: Col<Project>[] = [
-    { key: 'wo', label: 'WO#', render: (p) => <span className="num whitespace-nowrap">{p.woNumber}</span>, sort: (p) => p.woNumber },
-    { key: 'date', label: 'WO Date', render: (p) => <span className="num whitespace-nowrap">{day(p.woDate)}</span>, sort: (p) => p.woDate, hideBelow: 'md' },
-    { key: 'name', label: 'Project Name', render: (p) => <span className="block min-w-[160px]">{p.name}<span className="block text-xs text-mute">{p.classification}</span></span>, sort: (p) => p.name },
-    { key: 'status', label: 'Status', render: (p) => <Status s={p.status} />, sort: (p) => p.status },
-    { key: 'priority', label: 'Priority', render: (p) => <Status s={p.priority} />, sort: (p) => PRIORITIES.indexOf(p.priority), hideBelow: '2xl' },
-    { key: 'customer', label: 'Customer', render: (p) => nameOf.customer(db, p.customerId), sort: (p) => nameOf.customer(db, p.customerId), hideBelow: 'md' },
-    { key: 'pm', label: 'Manager and Lead', render: (p) => <span className="block min-w-[120px]">{nameOf.emp(db, p.managerId)}<span className="block text-xs text-mute">Lead: {nameOf.emp(db, p.proponentId)}</span></span>, sort: (p) => nameOf.emp(db, p.managerId), hideBelow: 'lg' },
-    { key: 'budget', label: 'Total Budget', align: 'right', render: (p) => { const b = projectBudget(p), s = projectSpend(db, p, actuals); const h = budgetHealth(b, s, db.settings); return <span className="whitespace-nowrap">{peso(b)}<span className={cn('block text-xs', h === 'Over Budget' ? 'font-medium text-late' : 'text-mute')}>{h}</span></span> }, sort: projectBudget },
-    { key: 'act', label: 'Actions', render: (p) => (
-      <span className="flex gap-1">
-        <IconBtn label={`View ${p.woNumber}`} onClick={() => setOpen({ mode: 'view', id: p.id })}><Eye size={15} /></IconBtn>
-        {can('projects.edit') && <IconBtn label={`Edit ${p.woNumber}`} onClick={() => setOpen({ mode: 'edit', id: p.id })}><Pencil size={15} /></IconBtn>}
-        {can('projects.delete') && <IconBtn label={`Delete ${p.woNumber}`} onClick={() => setDel(p)}><Trash2 size={15} /></IconBtn>}
-      </span>
-    ) },
+  const move = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    const at = rows.findIndex((p) => p.id === (document.activeElement as HTMLElement)?.dataset.id)
+    const next = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]
+    if (!next) return
+    list.current?.querySelector<HTMLButtonElement>(`[data-id="${next.id}"]`)?.focus()
+    if (sel) setSel(next.id)
+  }
+  const csv = () => downloadCsv('projects.csv', ['WO#', 'WO Date', 'Project Name', 'Status', 'Priority', 'Customer', 'Project Manager', 'Project Lead', 'Total Budget'], rows.map((p) => [p.woNumber, p.woDate, p.name, p.status, p.priority, nameOf.customer(db, p.customerId), nameOf.emp(db, p.managerId), nameOf.emp(db, p.proponentId), projectBudget(p)]))
+  const actions = (p: Project): MenuItem[] => [
+    { label: 'Open full record', icon: Eye, onSelect: () => setOpen({ mode: 'view', id: p.id }) },
+    ...(can('projects.edit') ? [{ label: 'Edit project', icon: Pencil, onSelect: () => setOpen({ mode: 'edit', id: p.id }) }] : []),
+    ...(can('projects.delete') ? [{ label: 'Delete project', icon: Trash2, danger: true, onSelect: () => setDel(p) }] : []),
   ]
 
   const children = del ? projectChildren(db, del.id) : null
   const blockers = children ? Object.entries(children).filter(([, n]) => n > 0) : []
+  const cols = pane ? 'md:grid-cols-[minmax(0,1fr)_120px_104px_80px]' : 'md:grid-cols-[minmax(0,1fr)_120px_104px_80px] xl:grid-cols-[minmax(0,1fr)_80px_120px_104px_136px_32px_80px]'
+  const wideOnly = pane ? 'hidden' : 'max-xl:hidden'
   return (
     <div>
       <PageHead title="Projects" count={`${live.length} projects`}>
-        <CsvButton onClick={() => downloadCsv('projects.csv', ['WO#', 'WO Date', 'Project Name', 'Status', 'Priority', 'Customer', 'Project Manager', 'Project Lead', 'Total Budget'], rows.map((p) => [p.woNumber, p.woDate, p.name, p.status, p.priority, nameOf.customer(db, p.customerId), nameOf.emp(db, p.managerId), nameOf.emp(db, p.proponentId), projectBudget(p)]))} />
-        <NewButton onClick={() => setOpen({ mode: 'create' })} disabled={!can('projects.create')} why="Needs the projects.create permission">New Project</NewButton>
+        <Menu items={[{ label: 'Download CSV', icon: Download, onSelect: csv }]} />
+        <NewButton onClick={() => setOpen({ mode: 'create' })} disabled={!can('projects.create')} why="Needs the projects.create permission">New project</NewButton>
       </PageHead>
-      <Tiles>
-        <Tile label="Over budget" value={String(over.length)} tone={over.length ? 'late' : undefined} note="More than 5% over" />
-      </Tiles>
-      <Toolbar>
-        <SearchBox value={q} onChange={setQ} label="Search projects…" />
-        <Select label="Status" value={status} onChange={setStatus} options={PROJECT_STATUSES} all="All statuses" />
-        <Select label="Classification" value={cls} onChange={setCls} options={CLASSIFICATIONS} all="All classes" />
-      </Toolbar>
-      <Table label="Projects" rows={rows} cols={cols} rowKey={(p) => p.id} />
+
+      <div className="no-print mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line">
+        <div role="tablist" aria-label="Views" className="-mb-px flex gap-1 overflow-x-auto">
+          {VIEWS.map((v) => {
+            const n = live.filter(test[v.id]).length
+            return (
+              <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)}
+                className={cn('ctl whitespace-nowrap border-b-2 px-3 font-medium transition-colors', view === v.id ? 'border-ink text-ink' : 'border-transparent text-mute hover:text-ink')}>
+                {v.label}<span className="num ml-2 text-xs opacity-70">{n}</span>
+              </button>
+            )
+          })}
+        </div>
+        <label className="relative mb-2 w-full sm:w-64">
+          <span className="sr-only">Search projects</span>
+          <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
+          <input type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')}
+            className="ctl w-full rounded-box border border-transparent bg-transparent pl-9 pr-3 transition-colors placeholder:text-mute hover:border-line focus:border-field focus:bg-card max-md:text-base" />
+        </label>
+      </div>
+
+      <div className="flex items-start gap-6">
+        <section aria-label="Projects" className="min-w-0 flex-1 overflow-hidden rounded-box border border-line bg-card">
+          <div aria-hidden className={cn('grid grid-cols-[minmax(0,1fr)_80px] gap-4 border-b border-line px-4 py-2 text-xs text-mute', cols)}>
+            <span>Project</span><span className={wideOnly}>Phases</span><span className="max-md:hidden">Done vs plan</span><span className="max-md:hidden">Budget used</span><span className={wideOnly}>Next milestone</span><span className={wideOnly} /><span>Health</span>
+          </div>
+          {rows.length === 0 ? (
+            <p className="px-4 py-16 text-center text-mute">{needle ? 'No project matches that search.' : view === 'mine' ? 'You have no open projects.' : 'Nothing here right now.'}</p>
+          ) : (
+            <ul ref={list} onKeyDown={move}>
+              {rows.map((p) => {
+                const x = f(p)
+                const active = p.id === sel
+                return (
+                  <li key={p.id} className="border-b border-line last:border-0">
+                    <button type="button" data-id={p.id} aria-pressed={active} onClick={() => setSel(active && pane ? null : p.id)}
+                      className={cn('grid w-full grid-cols-[minmax(0,1fr)_80px] items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-paper focus-visible:-outline-offset-2', cols, active && 'bg-paper')}>
+                      <span className="min-w-0">
+                        <span className={cn('block truncate', active ? 'font-semibold' : 'font-medium')}>{p.name}</span>
+                        <span className="num block truncate text-xs text-mute">{p.woNumber} · {nameOf.customer(db, p.customerId)}</span>
+                      </span>
+                      <PhaseStrip phases={p.phases} className={wideOnly} />
+                      {p.status === 'In Progress' ? <PlanBar f={x} className="max-md:hidden" />
+                        : <StartNote p={p} />}
+                      {p.status === 'Planned' ? <span className="num text-right text-sm text-mute max-md:hidden" title={peso(x.budget)}>{shortPeso(x.budget)}</span> : <BudgetBar f={x} className="max-md:hidden" />}
+                      <span className={cn('min-w-0 text-sm', wideOnly)}>
+                        {x.next ? <><span className="num block">{shortDay(x.next.due)}</span><span className="block truncate text-xs text-mute">{x.next.name}</span></> : <span className="text-mute">—</span>}
+                      </span>
+                      <Avatar name={nameOf.emp(db, p.managerId)} className={wideOnly} />
+                      <HealthTag p={p} f={x} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
+        {pane && chosen && (
+          <aside aria-label={chosen.name} className="sticky top-8 max-h-[calc(100dvh-4rem)] w-96 shrink-0 overflow-y-auto rounded-box border border-line bg-card">
+            <div className="flex items-start gap-2 border-b border-line p-5">
+              <div className="min-w-0 flex-1">
+                <p className="num text-xs text-mute">{chosen.woNumber} · {chosen.classification}</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">{chosen.name}</h2>
+                <div className="mt-2"><HealthTag p={chosen} f={f(chosen)} /></div>
+              </div>
+              <Menu items={actions(chosen)} />
+              <button type="button" aria-label="Close" title="Close" onClick={() => setSel(null)} className="ctl grid aspect-square place-items-center rounded-box text-mute transition-colors hover:bg-paper hover:text-ink"><X size={18} aria-hidden /></button>
+            </div>
+            <div className="p-5"><Summary p={chosen} f={f(chosen)} /></div>
+          </aside>
+        )}
+      </div>
+
+      {!wide && chosen && (
+        <Sheet open title={chosen.name} sub={<span className="num">{chosen.woNumber} · {chosen.classification}</span>} onClose={() => setSel(null)}
+          footer={<><Menu up items={actions(chosen).slice(1)} className="mr-auto" /><button type="button" className="btn-main" onClick={() => setOpen({ mode: 'view', id: chosen.id })}>Open full record</button></>}>
+          <div className="mb-4"><HealthTag p={chosen} f={f(chosen)} /></div>
+          <Summary p={chosen} f={f(chosen)} />
+        </Sheet>
+      )}
 
       {open && <Wizard key={`${open.mode}-${open.id ?? 'new'}`} mode={open.mode} id={open.id} onClose={() => setOpen(null)} onMode={(m) => setOpen({ ...open, mode: m })} />}
       <Ask
@@ -81,10 +188,97 @@ export default function Projects() {
           if (del && !blockers.length) {
             commit({ action: 'delete', type: 'Project', refId: del.id, ref: del.woNumber, old: { project_name: del.name }, new: null }, (d) => { d.projects.find((p) => p.id === del.id)!.archived = true })
             toast(`${del.woNumber} deleted`)
+            if (sel === del.id) setSel(null)
           }
           setDel(null)
         }}
       />
+    </div>
+  )
+}
+
+/** Where a project that is not under way stands: when it starts, or when it closed. A start date already passed is flagged. */
+function StartNote({ p }: { p: Project }) {
+  const start = p.phases[0]?.plannedStart
+  if (p.status === 'Completed') return <span className="num truncate text-sm text-mute max-md:hidden">Closed {p.closedOn ? shortDay(p.closedOn) : ''}</span>
+  if (!start) return <span className="truncate text-sm text-mute max-md:hidden">Not scheduled</span>
+  return start < TODAY ? <span className="num truncate text-sm text-soon max-md:hidden" title="Planned to start already">Late start · {shortDay(start)}</span> : <span className="num truncate text-sm text-mute max-md:hidden">Starts {shortDay(start)}</span>
+}
+
+/** The project at a glance: four figures, its phases, open tasks, billing and the team. */
+function Summary({ p, f }: { p: Project; f: Facts }) {
+  const { db } = useSession()
+  const tasks = db.tasks.filter((t) => t.projectId === p.id && t.status !== 'Completed').sort((a, b) => a.due.localeCompare(b.due))
+  const ms = db.milestones.filter((m) => m.projectId === p.id).sort((a, b) => a.due.localeCompare(b.due))
+  const H = ({ children }: { children: ReactNode }) => <h3 className="mb-2 text-xs font-medium text-mute">{children}</h3>
+  const figures: [string, ReactNode, ReactNode][] = [
+    ['Budget', shortPeso(f.budget), `${shortPeso(f.spent)} spent`],
+    ['Used', <span className={f.over ? 'text-late' : undefined}>{pct(f.used)}</span>, f.budgetState],
+    ['Phases done', pct(f.actual), p.status === 'In Progress' ? `plan ${pct(f.plan)}` : p.status],
+    ['Next billing', f.next ? shortPeso(f.next.amountDue) : '—', f.next ? shortDay(f.next.due) : 'None open'],
+  ]
+  return (
+    <div className="grid gap-6">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+        {figures.map(([k, v, n]) => (
+          <div key={k}><dt className="text-xs text-mute">{k}</dt><dd className="num text-xl font-semibold tracking-tight">{v}</dd><dd className="num text-xs text-mute">{n}</dd></div>
+        ))}
+      </dl>
+      <section>
+        <H>Phases</H>
+        {p.phases.length === 0 ? <p className="text-sm text-mute">No timeline yet.</p> : (
+          <ol className="grid gap-2">
+            {p.phases.map((ph) => {
+              const st = phaseStatus(ph), late = isLate(ph)
+              return (
+                <li key={ph.phaseId} className="flex items-center gap-3 text-sm">
+                  <span aria-hidden className={cn('size-2 shrink-0 rounded-full', st === 'Completed' ? 'bg-ink' : late ? 'bg-late' : st === 'In Progress' ? 'bg-good-mark' : 'bg-line')} />
+                  <span className="min-w-0 flex-1 truncate">{phaseName(ph)}</span>
+                  <span className={cn('num shrink-0 text-xs', late ? 'text-late' : 'text-mute')}>{st === 'Completed' ? `Done ${shortDay(ph.actualEnd)}` : late ? `Was due ${shortDay(ph.plannedEnd)}` : ph.plannedEnd ? `Ends ${shortDay(ph.plannedEnd)}` : '—'}</span>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </section>
+      <section>
+        <H>Open tasks · {tasks.length}</H>
+        {tasks.length === 0 ? <p className="text-sm text-mute">No open tasks.</p> : (
+          <ul className="grid gap-2">
+            {tasks.slice(0, 4).map((t) => (
+              <li key={t.id} className="flex items-baseline gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{t.name}</span><span className={cn('num shrink-0 text-xs', t.due < TODAY ? 'text-late' : 'text-mute')}>{shortDay(t.due)}</span></li>
+            ))}
+            {tasks.length > 4 && <li><a href={href('Project Tasks')} className="text-xs text-mute hover:text-ink">{tasks.length - 4} more in Tasks</a></li>}
+          </ul>
+        )}
+      </section>
+      <section>
+        <H>Billing</H>
+        {ms.length === 0 ? <p className="text-sm text-mute">No milestones.</p> : (
+          <ul className="grid gap-2">
+            {ms.map((m) => {
+              const paid = m.invoices.length > 0 && m.invoices.every((i) => invoiceStatus(i) === 'Paid')
+              const overdue = m.invoices.some((i) => i.due < TODAY && ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i)))
+              return (
+                <li key={m.id} className="flex items-baseline gap-3 text-sm">
+                  <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                  <span className={cn('shrink-0 text-xs', overdue ? 'text-late' : 'text-mute')}>{paid ? 'Paid' : overdue ? 'Overdue' : m.status === 'Completed' ? 'Billed' : shortDay(m.due)}</span>
+                  <span className="num w-16 shrink-0 text-right">{shortPeso(m.amountDue)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+      <section>
+        <H>Team</H>
+        <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-y-2 text-sm">
+          <dt className="text-mute">Manager</dt><dd className="truncate">{nameOf.emp(db, p.managerId)}</dd>
+          <dt className="text-mute">Lead</dt><dd className="truncate">{nameOf.emp(db, p.proponentId)}</dd>
+          <dt className="text-mute">Customer</dt><dd className="truncate">{nameOf.customer(db, p.customerId)}</dd>
+          <dt className="text-mute">Terms</dt><dd>{p.paymentTerms}</dd>
+        </dl>
+      </section>
     </div>
   )
 }

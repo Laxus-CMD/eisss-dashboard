@@ -1,12 +1,12 @@
 import { createContext, useContext, useMemo } from 'react'
 import { daysBetween } from '../../lib'
 import { href } from '../../nav'
-import { PHASES, TODAY, type Priority, type Project } from '../../pms/model'
-import { actualsByLine, budgetHealth, entryGross, invoiceStatus, paidOn, phaseStatus, projectBudget, projectSpend, type Health } from '../../pms/rules'
+import { TODAY, type Priority, type Project } from '../../pms/model'
+import { actualsByLine, entryGross, invoiceStatus, paidOn, phaseStatus, type Health } from '../../pms/rules'
 import { useSession } from '../../pms/store'
 
-export type HealthState = 'Healthy' | 'At risk' | 'Critical'
-export const HEALTH_STATES: HealthState[] = ['Healthy', 'At risk', 'Critical']
+import { HEALTH_STATES, projectFacts, type Facts, type HealthState } from '../../pms/health'
+export { HEALTH_STATES, type HealthState }
 export const PRIORITIES: Priority[] = ['High', 'Medium', 'Low']
 
 /** The dashboard's filters: one manager's projects or all of them, and how many months of money to show. */
@@ -14,25 +14,8 @@ export type DashFilter = { manager: string; months: 3 | 6 | 12 }
 export const FilterContext = createContext<DashFilter>({ manager: '', months: 6 })
 export const useFilter = () => useContext(FilterContext)
 
-/** A phase that should have ended by today and has not. */
-const lateIn = (p: Project) => p.phases.filter((ph) => phaseStatus(ph) !== 'Completed' && !!ph.plannedEnd && ph.plannedEnd < TODAY).length
-
-export type ProjectRow = {
-  p: Project
-  manager: string
-  phase: string
-  budget: number
-  spent: number
-  pending: number
-  used: number
-  budgetState: Health
-  over: boolean
-  latePhases: number
-  state: HealthState
-  /** Share of phases finished, and the share the plan says should be finished by today. */
-  actual: number
-  plan: number
-}
+/** A project in progress, with how it is doing. Health is never empty here. */
+export type ProjectRow = Facts & { p: Project; manager: string; pending: number; phase: string; state: HealthState }
 
 export type Person = { id: string; name: string; active: number; planned: number; open: number; late: number; projects: { id: string; wo: string; name: string; status: string; state?: HealthState }[] }
 
@@ -58,21 +41,9 @@ export function useMetrics() {
     for (const e of db.entries) if (e.status === 'Pending') pendingBy.set(e.budgetId, (pendingBy.get(e.budgetId) ?? 0) + entryGross(e))
 
     const rows: ProjectRow[] = live.filter((p) => p.status === 'In Progress').map((p) => {
-      const budget = projectBudget(p), spent = projectSpend(db, p, actuals)
+      const f = projectFacts(db, p, actuals)
       const pending = p.budgets.reduce((s, b) => s + (pendingBy.get(b.id) ?? 0), 0)
-      const budgetState = budgetHealth(budget, spent, db.settings)
-      const over = budgetState === 'Over Budget'
-      const latePhases = lateIn(p)
-      const n = p.phases.length || 1
-      const current = p.phases.find((ph) => phaseStatus(ph) === 'In Progress') ?? p.phases.find((ph) => phaseStatus(ph) === 'Planned')
-      return {
-        p, manager: name(p.managerId), budget, spent, pending, budgetState, over, latePhases,
-        phase: current ? PHASES.find((x) => x.id === current.phaseId)?.name ?? '—' : 'Closing',
-        used: budget ? spent / budget : 0,
-        state: over && latePhases ? 'Critical' : over || latePhases ? 'At risk' : 'Healthy',
-        actual: p.phases.filter((ph) => phaseStatus(ph) === 'Completed').length / n,
-        plan: p.phases.filter((ph) => ph.plannedEnd && ph.plannedEnd <= TODAY).length / n,
-      }
+      return { p, manager: name(p.managerId), pending, ...f, phase: f.phase || 'Closing', state: f.state ?? 'Healthy' }
     })
     const count = (s: HealthState) => rows.filter((r) => r.state === s).length
 
