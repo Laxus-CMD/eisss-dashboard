@@ -46,3 +46,21 @@ export function parseSaved(text: string, fresh: Db): Db | null {
 }
 
 export const serialize = (db: Db) => JSON.stringify({ v: SCHEMA_VERSION, db } satisfies Saved)
+
+/**
+ * Where the store keeps its data. The browser's localStorage today. A server API can take its place later
+ * without changing the store's callers: read and write text by key, and report changes made elsewhere.
+ */
+export interface DataSource {
+  read(key: string): string | null
+  /** False when the write failed, for example because storage is full or blocked. */
+  write(key: string, value: string): boolean
+  /** Calls back with the key when another copy of the app (another tab) changed it. */
+  watch(onChange: (key: string) => void): void
+}
+
+export const browserStorage: DataSource = {
+  read: (k) => { try { return localStorage.getItem(k) } catch { return null } },
+  write: (k, v) => { try { localStorage.setItem(k, v); return true } catch { return false } },
+  watch: (fn) => { if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key) fn(e.key) }) },
+}

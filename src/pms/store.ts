@@ -1,7 +1,7 @@
 // One in-browser copy of the sample data. Changes are kept in this browser until reset.
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { sampleData, TODAY, type Audit, type Db } from './model'
-import { AUDIT_CAP, parseSaved, serialize } from './persist'
+import { AUDIT_CAP, browserStorage, parseSaved, serialize, type DataSource } from './persist'
 
 /** The key keeps its old name so data saved before versioning is found and migrated. */
 const KEY = 'eiss-pms.sample.v1'
@@ -10,8 +10,9 @@ const REV = `${KEY}.rev`
 const BACKUP = `${KEY}.backup`
 const listeners = new Set<() => void>()
 
-const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
-const write = (k: string, v: string) => { try { localStorage.setItem(k, v); return true } catch { return false } }
+const source: DataSource = browserStorage
+const read = (k: string) => source.read(k)
+const write = (k: string, v: string) => source.write(k, v)
 
 /** A message to show once the app is up, when saved data could not be used. */
 let notice = ''
@@ -56,11 +57,7 @@ function catchUp() {
   return false
 }
 
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === REV && catchUp()) { emit(); toast('Updated with changes made in another tab.') }
-  })
-}
+source.watch((key) => { if (key === REV && catchUp()) { emit(); toast('Updated with changes made in another tab.') } })
 
 export const useDb = () => useSyncExternalStore(subscribe, () => db)
 export const getDb = () => db
@@ -95,14 +92,25 @@ export function resetSample() {
   commit({ action: 'reset', type: 'Sample data', refId: 'sample', ref: 'Sample data', old: null, new: null }, () => {})
 }
 
+/** Records of one table by id, built once per version of that table. Every commit makes new tables, so this never goes stale. */
+const indexes = new WeakMap<readonly { id: string }[], Map<string, unknown>>()
+export function byId<T extends { id: string }>(list: readonly T[]): Map<string, T> {
+  let m = indexes.get(list) as Map<string, T> | undefined
+  if (!m) { m = new Map(list.map((x) => [x.id, x])); indexes.set(list, m) }
+  return m
+}
+
+/** Who is viewing and what they may do. `can` keeps its identity until the data changes, so memos that depend on it hold. */
 export function useSession() {
   const d = useDb()
-  const user = d.users.find((u) => u.id === d.currentUserId) ?? d.users[0]!
-  const role = d.roles.find((r) => r.id === user.roleId)
-  const perms = new Set(role?.permissions ?? [])
-  const can = (perm: string) => perms.has('super.users') || perms.has(perm)
-  const employee = d.employees.find((e) => e.id === user.employeeId)
-  return { user, role, can, employee, db: d }
+  return useMemo(() => {
+    const user = byId(d.users).get(d.currentUserId) ?? d.users[0]!
+    const role = byId(d.roles).get(user.roleId)
+    const perms = new Set(role?.permissions ?? [])
+    const can = (perm: string) => perms.has('super.users') || perms.has(perm)
+    const employee = user.employeeId ? byId(d.employees).get(user.employeeId) : undefined
+    return { user, role, can, employee, db: d }
+  }, [d])
 }
 
 export function switchUser(id: string) {
@@ -125,15 +133,15 @@ if (notice) toast(notice)
 
 // Names for ids.
 export const nameOf = {
-  user: (d: Db, id: string) => d.users.find((u) => u.id === id)?.name ?? '—',
-  emp: (d: Db, id: string) => { const e = d.employees.find((x) => x.id === id); return e ? `${e.firstName} ${e.lastName}` : '—' },
-  customer: (d: Db, id: string) => d.customers.find((c) => c.id === id)?.name ?? '—',
-  vendor: (d: Db, id: string) => d.vendors.find((v) => v.id === id)?.name ?? '—',
-  project: (d: Db, id: string) => d.projects.find((p) => p.id === id)?.name ?? '—',
-  wo: (d: Db, id: string) => d.projects.find((p) => p.id === id)?.woNumber ?? '—',
-  item: (d: Db, id: string) => d.items.find((i) => i.id === id)?.name ?? '—',
-  cc: (d: Db, id: string) => d.costCenters.find((c) => c.id === id)?.code ?? '—',
-  account: (d: Db, id: string) => { const a = d.accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : '—' },
-  category: (d: Db, id: string) => d.categories.find((c) => c.id === id)?.name ?? '—',
+  user: (d: Db, id: string) => byId(d.users).get(id)?.name ?? '—',
+  emp: (d: Db, id: string) => { const e = byId(d.employees).get(id); return e ? `${e.firstName} ${e.lastName}` : '—' },
+  customer: (d: Db, id: string) => byId(d.customers).get(id)?.name ?? '—',
+  vendor: (d: Db, id: string) => byId(d.vendors).get(id)?.name ?? '—',
+  project: (d: Db, id: string) => byId(d.projects).get(id)?.name ?? '—',
+  wo: (d: Db, id: string) => byId(d.projects).get(id)?.woNumber ?? '—',
+  item: (d: Db, id: string) => byId(d.items).get(id)?.name ?? '—',
+  cc: (d: Db, id: string) => byId(d.costCenters).get(id)?.code ?? '—',
+  account: (d: Db, id: string) => { const a = byId(d.accounts).get(id); return a ? `${a.code} ${a.name}` : '—' },
+  category: (d: Db, id: string) => byId(d.categories).get(id)?.name ?? '—',
   phase: (id: string) => ({ ph1: 'Engineering/Planning', ph2: 'Site Implementation', ph3: 'Report', ph4: 'Warranty', ph5: 'Unit 1 Outage', ph6: 'Unit 2 Outage' })[id] ?? id,
 }
