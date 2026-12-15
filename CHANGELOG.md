@@ -9,11 +9,22 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 ### Fixed
 
 - changelog: Record ci and fix commits scoped to the changelog (#2) (619fbdc)
+- security: Stop role self-promotion, keep one admin and gate sample reset (9805a6f)
+- tasks: Only projects.edit can move tasks on the board (bd24d57)
+- purchasing: Stop double payment and keep orders within their requisition (75de1de)
+- billing: Let new projects bill and keep payments off draft invoices (ea02da9)
+- projects: Keep budget lines with spend and log budget and timeline edits (8b25420)
+- master-data: Block deletes that would leave records pointing at nothing (a32c7c6)
+- materials: Cap usage at what was issued and refuse repeated items (7c3def3)
+- reports: Leave draft invoices out of sales figures and keep the Gantt view still (66269ac)
+- store: Version saved data, warn when it is not saved and sync tabs (4e191c3)
+- app: Open with blocked storage, make CSV exports safe and recover from failed page loads (225b6e0)
 
 ### Maintenance
 
 - changelog: Record every change in a changelog and version log (#1) (73ee5d6)
 - Add lint, tests and CI on every pull request (#3) (f0db055)
+- Open every page in a smoke test (1b263ad)
 
 ## [0.2.0] - 2026-12-15
 
