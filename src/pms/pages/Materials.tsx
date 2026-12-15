@@ -4,8 +4,7 @@ import { type MaterialItem, type MaterialRequest } from '../model'
 import { today } from '../clock'
 import { nextNumber, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
-import { day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink } from '../ui'
-import { IconBtn } from './Projects'
+import { day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, useDeepLink, IconBtn } from '../ui'
 import Picker from '../../components/Picker'
 
 const usedOf = (db: ReturnType<typeof useSession>['db'], requestId: string, itemId: string) => sum(db.usages.filter((u) => u.requestId === requestId && u.itemId === itemId), (u) => u.qty)

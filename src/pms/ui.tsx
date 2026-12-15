@@ -338,3 +338,7 @@ export function MoneyInput({ value, onChange, className, ...p }: { value: number
       }} />
   )
 }
+
+export const IconBtn = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => (
+  <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-9 place-items-center rounded-full text-mute transition hover:bg-side hover:text-ink">{children}</button>
+)

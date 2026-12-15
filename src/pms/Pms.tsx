@@ -1,9 +1,11 @@
 // Every tab built from the PMS reverse engineering report. Loaded on first open.
 import type { ReactElement } from 'react'
-import { AuditLogs, Preferences, Roles, Users } from './pages/Admin'
+import { Roles, Users } from './pages/Admin'
+import { AuditLogs, Preferences } from './pages/AdminLogs'
 import { ApproveCosts, CostEntries } from './pages/Costs'
 import { DocList, Inbox } from './pages/Docs'
-import { CashAdvances, Milestones } from './pages/Finance'
+import { CashAdvances } from './pages/CashAdvances'
+import { Milestones } from './pages/Milestones'
 import { MaterialRequests, MaterialUsages } from './pages/Materials'
 import Projects from './pages/Projects'
 import { ProjectComparison, SalesReports, VarianceReports } from './pages/Reports'

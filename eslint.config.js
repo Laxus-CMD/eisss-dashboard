@@ -16,6 +16,8 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       // Lookups by id are written as find(...)! across the app. They are allowed, and Phase 2 removes the risky ones.
       '@typescript-eslint/no-non-null-assertion': 'off',
+      // Split a file by what its parts do before it grows past this.
+      'max-lines': ['error', 350],
       // Modal dialogs and panels focus their first field when they open, as a native dialog does.
       'jsx-a11y/no-autofocus': 'off',
     },

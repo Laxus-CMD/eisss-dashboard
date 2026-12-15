@@ -131,8 +131,8 @@ it('works the figures out once for a database, however many parts ask', () => {
   expect(reads).toBe(once)
 })
 
-it('only the model and the clock read the fixed sample date', () => {
+it('only the model, its sample and the clock read the fixed sample date', () => {
   const source = import.meta.glob<string>('./**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })
   const users = Object.keys(source).filter((f) => !f.includes('.test.') && /\bTODAY\b/.test(source[f]!))
-  expect(users.sort()).toEqual(['./pms/clock.ts', './pms/model.ts'])
+  expect(users.sort()).toEqual(['./pms/clock.ts', './pms/model.ts', './pms/sample.ts'])
 })
