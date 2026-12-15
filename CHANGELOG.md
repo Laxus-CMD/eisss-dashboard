@@ -8,16 +8,16 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 ### Added
 
-- reports: Move portfolio panels from the dashboard to the pages that own them (#12) (a372c74)
-- dashboard: Add a visual Overview and My work, one for each kind of role (#4) (449879c)
+- The schedule, budget, workload and receivables panels moved from the Dashboard to Project Reports and Milestones and Billing. (#12) (a372c74)
+- The Dashboard has two new views that show charts first. Executives and administrators get the Overview: sales, pipeline, projects and money to collect. Everyone else gets My work: their projects, what needs them and what is due next. Administrators can switch between the two. Projects now has saved views and a detail pane in place of the status and class menus. (#4) (449879c)
 
 ### Changed
 
-- Split files over 350 lines (#14) (d5e3557)
+- Long source files are split into smaller ones. Nothing changes on screen. (#14) (d5e3557)
 
 ### Fixed
 
-- tasks: Keep project names in view on the timeline (#13) (baa6bfa)
+- Project and phase names stay in view while you scroll the Timeline. (#13) (baa6bfa)
 
 ### Maintenance
 
