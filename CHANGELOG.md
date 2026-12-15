@@ -9,6 +9,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 ### Added
 
 - reports: Move portfolio panels from the dashboard to the pages that own them (#12) (a372c74)
+- dashboard: Add a visual Overview and My work, one for each kind of role (#4) (449879c)
 
 ### Maintenance
 
