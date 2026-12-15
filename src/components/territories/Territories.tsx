@@ -4,7 +4,7 @@ import { STAGES, TERRITORIES, type Slug, type Territory } from '../../data/sales
 import { cn, formatDay } from '../../lib'
 import { go, useRoute } from '../../nav'
 import { byStage, figures, groupBy, MEASURES, monthly, PERIODS, pesos, pursuitById, short, siteTotals, territoryOf, type Figures, type MapMeasure, type Period } from '../../sales'
-import { Meter } from '../StatCard'
+import { Meter } from '../Meter'
 import { Ageing, Card, MonthlyBooked, Ranking, Spark, Split, StageFunnel, StageGrid } from './charts'
 import PhMap, { COLOR } from './PhMap'
 import PursuitPage from './PursuitPage'
@@ -14,9 +14,9 @@ const lastPeriod = (period: Period) => PERIODS.find((p) => p.id === period)!.las
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-full border border-line bg-card p-1">
+    <div role="group" aria-label={label} className="inline-flex rounded-box border border-line bg-card p-1">
       {options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)} className={cn('ctl rounded-full px-3 text-[13px] font-medium transition duration-150 active:scale-[0.97]', value === o.id ? 'bg-ink text-white' : 'text-mute hover:text-ink')}>
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)} className={cn('ctl rounded-box px-3 text-sm font-medium transition duration-150', value === o.id ? 'bg-ink text-white' : 'text-mute hover:text-ink')}>
           {o.label}
         </button>
       ))}
@@ -29,7 +29,7 @@ function Change({ f, period }: { f: Figures; period: Period }) {
   const Arrow = f.change < 0 ? ArrowDownRight : ArrowUpRight
   return (
     <span className={f.change < 0 ? 'text-late' : 'text-good'}>
-      <Arrow size={14} aria-hidden className="mr-0.5 inline" />
+      <Arrow size={14} aria-hidden className="mr-1 inline" />
       <b className="font-semibold">{f.change > 0 && '+'}{f.change}%</b> <span className="text-mute">vs same days {lastPeriod(period)}</span>
     </span>
   )
@@ -39,17 +39,17 @@ function Kpi({ label, value, note, onClick, children }: { label: string; value: 
   const box = 'surface group flex flex-col !p-4 text-left first:col-span-2 lg:first:col-span-1'
   const body = (
     <>
-      <span className="flex items-center justify-between text-[13px] font-medium text-mute">
+      <span className="flex items-center justify-between text-sm font-medium text-mute">
         {label}
         {onClick && <ArrowRight size={14} aria-hidden className="transition-transform duration-150 group-hover:translate-x-0.5" />}
       </span>
-      <span data-value className="num mt-1.5 block text-2xl font-semibold tracking-tight sm:text-[28px] sm:leading-9">{value}</span>
+      <span data-value className="num mt-2 block text-xl font-semibold tracking-tight sm:text-2xl sm:leading-9">{value}</span>
       {children}
       <span className="num mt-auto block pt-2 text-xs">{note}</span>
     </>
   )
   return onClick
-    ? <button type="button" data-kpi={label} onClick={onClick} className={cn(box, 'transition duration-150 hover:border-silver hover:shadow-sm active:scale-[0.99]')}>{body}</button>
+    ? <button type="button" data-kpi={label} onClick={onClick} className={cn(box, 'transition duration-150 hover:border-silver hover:')}>{body}</button>
     : <div data-kpi={label} className={box}>{body}</div>
 }
 
@@ -57,7 +57,7 @@ function Kpis({ f, slug, period, drill }: { f: Figures; slug: Slug | null; perio
   const reach = Math.round((f.booked / f.target) * 100)
   const gone = Math.round(f.range.elapsed * 100)
   const on = (change: Partial<Filters>) => drill && (() => drill(change))
-  const color = slug ? COLOR[slug] : '#25231f'
+  const color = slug ? COLOR[slug] : 'rgb(var(--ink))'
   const stages = byStage(f.open)
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
@@ -84,8 +84,8 @@ function Head({ title, code, back, range, children }: { title: string; code?: st
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        {back && <a href={back} data-back className="ctl inline-flex items-center gap-1.5 rounded text-[13px] font-medium text-mute hover:text-ink"><ArrowLeft size={15} aria-hidden />Territories</a>}
-        <h1 className="flex items-baseline gap-2.5 text-[28px] font-semibold leading-9 tracking-tight">{title}{code && <span className="text-base font-medium text-mute">{code}</span>}</h1>
+        {back && <a href={back} data-back className="ctl inline-flex items-center gap-2 rounded-mark text-sm font-medium text-mute hover:text-ink"><ArrowLeft size={15} aria-hidden />Territories</a>}
+        <h1 className="flex items-baseline gap-3 text-2xl font-semibold leading-9 tracking-tight">{title}{code && <span className="text-base font-medium text-mute">{code}</span>}</h1>
         <p className="num text-mute">{formatDay(range.from)} to {formatDay(range.to)} · Sample data</p>
       </div>
       <div className="flex flex-wrap gap-2">{children}</div>
@@ -106,18 +106,18 @@ function TerritoryCard({ t, period, href, hot, onHot }: { t: Territory; period: 
       onMouseLeave={() => onHot(null)}
       onFocus={() => onHot(t.slug)}
       onBlur={() => onHot(null)}
-      className={cn('surface group flex flex-col justify-between gap-3 transition duration-150', hot === t.slug && '!border-ink shadow-sm', hot && hot !== t.slug && 'opacity-70')}
+      className={cn('surface group flex flex-col justify-between gap-3 transition duration-150', hot === t.slug && '!border-ink', hot && hot !== t.slug && 'opacity-70')}
     >
-      <span className="flex items-center gap-2.5">
-        <span aria-hidden className="size-3 rounded-[4px]" style={{ background: COLOR[t.slug] }} />
-        <span className="text-lg font-semibold tracking-tight">{t.name}</span>
-        <span className="text-[13px] font-medium text-mute">{t.code}</span>
+      <span className="flex items-center gap-3">
+        <span aria-hidden className="size-3 rounded-mark" style={{ background: COLOR[t.slug] }} />
+        <span className="text-base font-semibold tracking-tight">{t.name}</span>
+        <span className="text-sm font-medium text-mute">{t.code}</span>
         <ArrowRight size={16} aria-hidden className="ml-auto text-mute transition-transform group-hover:translate-x-0.5" />
       </span>
       <span className="grid grid-cols-[minmax(0,1fr)_7rem] items-end gap-4">
         <span>
           <span className="block text-xs text-mute">Booked sales</span>
-          <span data-booked className="num block text-2xl font-semibold tracking-tight">{pesos(f.booked)}</span>
+          <span data-booked className="num block text-xl font-semibold tracking-tight">{pesos(f.booked)}</span>
         </span>
         <Spark values={monthly(t.slug).map((m) => m.booked)} color={COLOR[t.slug]} />
       </span>
@@ -142,7 +142,7 @@ function Overview({ period, setPeriod, measure, setMeasure }: Shared) {
     return { ...c, sub: t.code, color: COLOR[t.slug], slug: t.slug }
   })
   return (
-    <div className="stagger grid gap-4">
+    <div className=" grid gap-4">
       <Head title="Territories" range={f.range}><Segmented label="Period" value={period} options={PERIODS} onChange={setPeriod} /></Head>
       <Kpis f={f} slug={null} period={period} />
 
@@ -187,7 +187,7 @@ function Dashboard({ t, period, setPeriod, measure, setMeasure, filters, set, se
   const closest = f.open.filter((p) => p.pipeline > 0 && (p.stage === 'rfq' || p.stage === 'po')).sort((a, b) => b.pipeline - a.pipeline)
   const keep = () => { returnTo = { slug: t.slug, y: window.scrollY } }
   return (
-    <div className="stagger grid gap-4">
+    <div className=" grid gap-4">
       <Head title={t.name} code={t.code} back={`#/territories?period=${period}&map=${measure}`} range={f.range}>
         <Segmented label="Territory" value={t.slug} options={TERRITORIES.map((x) => ({ id: x.slug, label: x.code }))} onChange={(slug) => go(`territories/${slug}`, { period, map: measure })} />
         <Segmented label="Period" value={period} options={PERIODS} onChange={setPeriod} />
@@ -254,7 +254,7 @@ export default function Territories() {
     return (
       <div className="surface grid justify-items-center gap-4 !py-16 text-center">
         <p className="text-mute">{t ? `No pursuit ${id} in ${t.name}` : `No territory called ${slug}`}</p>
-        <a href={t ? `#/territories/${t.slug}` : '#/territories'} className="ctl inline-flex items-center rounded-full bg-ink px-4 font-semibold text-white">{t ? `Back to ${t.name}` : 'All territories'}</a>
+        <a href={t ? `#/territories/${t.slug}` : '#/territories'} className="ctl inline-flex items-center rounded-box bg-ink px-4 font-semibold text-white">{t ? `Back to ${t.name}` : 'All territories'}</a>
       </div>
     )
   }

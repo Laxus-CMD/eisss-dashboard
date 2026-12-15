@@ -5,7 +5,7 @@ import { cn } from '../../lib'
 import { short, type MapMeasure, type Site } from '../../sales'
 
 /** One color for each territory, in every chart. Checked for color-blind readers. */
-export const COLOR: Record<Slug, string> = { tl1: '#c2410c', tl2: '#2f6fb0', tl3: '#b98a10' }
+export const COLOR: Record<Slug, string> = { tl1: 'rgb(var(--tl1))', tl2: 'rgb(var(--tl2))', tl3: 'rgb(var(--tl3))' }
 
 // The same projection the island outlines were drawn with.
 const at = (place: string) => {
@@ -58,7 +58,7 @@ export default function PhMap({ focus, sites, measure, hot, onHot, onTerritory, 
         {TERRITORIES.map((t) => {
           const mine = focus ? focus === t.slug : true
           const faded = !focus && hot && hot !== t.slug
-          const shape = <path d={ISLANDS[t.slug]} fill={mine ? COLOR[t.slug] : '#c9c5be'} fillOpacity={!mine ? 0.45 : hot === t.slug ? 0.6 : faded ? 0.12 : 0.28} stroke={mine ? COLOR[t.slug] : 'none'} strokeOpacity={faded ? 0.25 : 0.9} strokeWidth={0.7} vectorEffect="non-scaling-stroke" className="transition-[fill-opacity,stroke-opacity] duration-200" />
+          const shape = <path d={ISLANDS[t.slug]} fill={mine ? COLOR[t.slug] : 'rgb(var(--silver))'} fillOpacity={!mine ? 0.45 : hot === t.slug ? 0.6 : faded ? 0.12 : 0.28} stroke={mine ? COLOR[t.slug] : 'none'} strokeOpacity={faded ? 0.25 : 0.9} strokeWidth={0.7} vectorEffect="non-scaling-stroke" className="transition-[fill-opacity,stroke-opacity] duration-200" />
           if (focus) return <g key={t.slug} aria-hidden>{shape}</g>
           const [x, y] = NAME_AT[t.slug]
           return (
@@ -78,8 +78,8 @@ export default function PhMap({ focus, sites, measure, hot, onHot, onTerritory, 
               <path d={ISLANDS[t.slug]} fill="transparent" stroke="transparent" strokeWidth={12} />
               {shape}
               <rect x={x - 5} y={y - 22} width={86} height={34} rx={8} fill="transparent" />
-              <text x={x} y={y - 10} className="fill-mute text-[12px] font-semibold tracking-wide max-sm:text-[16px]">{t.code}</text>
-              <text x={x} y={y + 8} className="fill-ink text-[17px] font-semibold tracking-tight max-sm:text-[21px]">{t.name}</text>
+              <text x={x} y={y - 10} className="fill-mute text-xs font-semibold tracking-wide max-sm:text-base">{t.code}</text>
+              <text x={x} y={y + 8} className="fill-ink text-base font-semibold tracking-tight max-sm:text-xl">{t.name}</text>
             </a>
           )
         })}
@@ -103,9 +103,9 @@ export default function PhMap({ focus, sites, measure, hot, onHot, onTerritory, 
                 ? { role: 'button', tabIndex: 0, 'aria-pressed': on, 'aria-label': `${s.place}, ${measureText(measure, s[measure])}`, onKeyDown: press(() => onSite(s)), onFocus: () => setOver(s.place), onBlur: () => setOver(null) }
                 : { 'aria-hidden': true })}
             >
-              {out && <line x1={x} y1={y} x2={out[0]} y2={out[1]} stroke="#25231f" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
+              {out && <line x1={x} y1={y} x2={out[0]} y2={out[1]} stroke="rgb(var(--ink))" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
               <circle cx={x} cy={y} r={Math.max(r + unit, unit * 3)} fill="transparent" />
-              <circle cx={x} cy={y} r={r} fill={s[measure] ? COLOR[s.territory] : '#fff'} fillOpacity={s[measure] ? 0.88 : 1} stroke={on ? '#25231f' : s[measure] ? '#fff' : COLOR[s.territory]} strokeWidth={on ? 2.5 : 1.5} vectorEffect="non-scaling-stroke" className="transition-[r] duration-300" />
+              <circle cx={x} cy={y} r={r} fill={s[measure] ? COLOR[s.territory] : 'rgb(var(--card))'} fillOpacity={s[measure] ? 0.88 : 1} stroke={on ? 'rgb(var(--ink))' : s[measure] ? 'rgb(var(--card))' : COLOR[s.territory]} strokeWidth={on ? 2.5 : 1.5} vectorEffect="non-scaling-stroke" className="transition-[r] duration-300" />
               {focus && (
                 <text x={out ? out[0] + (left ? -3 : 3) : x + (left ? -1 : 1) * (r + unit)} y={(out ? out[1] : y) + unit} textAnchor={left ? 'end' : 'start'} style={{ fontSize: focus === 'tl1' ? 12.5 : unit * 2.9 }} className="map-label pointer-events-none fill-ink font-medium">
                   {s.place.split(',')[0]}
@@ -117,10 +117,10 @@ export default function PhMap({ focus, sites, measure, hot, onHot, onTerritory, 
       </svg>
 
       {shown && (
-        <div role="status" className="pointer-events-none absolute bottom-2 left-2 max-w-[15rem] animate-fade rounded-xl border border-line bg-card/95 px-3 py-2 text-xs shadow-lg">
-          <p className="text-[13px] font-semibold">{shown.place}</p>
+        <div role="status" className="pointer-events-none absolute bottom-2 left-2 max-w-[15rem] animate-fade rounded-box border border-line bg-card/95 px-3 py-2 text-xs shadow-raised">
+          <p className="text-sm font-semibold">{shown.place}</p>
           <p className="text-mute">{shown.accounts.join(', ')}</p>
-          <dl className="num mt-1.5 grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5">
+          <dl className="num mt-2 grid grid-cols-[auto_auto] gap-x-4 gap-y-1">
             {([['Booked', short(shown.booked)], ['Pipeline', short(shown.pipeline)], ['Open', shown.open]] as const).map(([k, v]) => <div key={k} className="contents"><dt className="text-mute">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}
           </dl>
         </div>

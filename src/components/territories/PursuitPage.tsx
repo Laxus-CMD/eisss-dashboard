@@ -22,11 +22,11 @@ export default function PursuitPage({ p, t, back, hrefOf }: { p: Pursuit; t: Ter
       : { label: p.outcome === 'won' ? 'Won' : 'Lost', value: formatDay(p.closedOn!) },
   ]
   return (
-    <div className="stagger grid gap-4">
+    <div className=" grid gap-4">
       <header>
-        <a href={back} data-back className="ctl inline-flex items-center gap-1.5 rounded text-[13px] font-medium text-mute hover:text-ink"><ArrowLeft size={15} aria-hidden />{t.code} {t.name}</a>
+        <a href={back} data-back className="ctl inline-flex items-center gap-2 rounded-mark text-sm font-medium text-mute hover:text-ink"><ArrowLeft size={15} aria-hidden />{t.code} {t.name}</a>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-[28px] font-semibold leading-9 tracking-tight">{p.name}</h1>
+          <h1 className="text-2xl font-semibold leading-9 tracking-tight">{p.name}</h1>
           <Chip p={p} strong />
         </div>
         <p className="text-mute">{p.account} · {p.place} · {p.owner} · {p.id}</p>
@@ -35,8 +35,8 @@ export default function PursuitPage({ p, t, back, hrefOf }: { p: Pursuit; t: Ter
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {facts.map((x) => (
           <div key={x.label} className="surface !p-4">
-            <dt className="text-[13px] font-medium text-mute">{x.label}</dt>
-            <dd className="num mt-1 text-lg font-semibold tracking-tight sm:text-2xl">{x.value}</dd>
+            <dt className="text-sm font-medium text-mute">{x.label}</dt>
+            <dd className="num mt-1 text-base font-semibold tracking-tight sm:text-2xl">{x.value}</dd>
             {x.note && <dd className="text-xs font-medium text-soon">{x.note}</dd>}
           </div>
         ))}
@@ -51,9 +51,9 @@ export default function PursuitPage({ p, t, back, hrefOf }: { p: Pursuit; t: Ter
               <ul className="-mx-2">
                 {others.map((o) => (
                   <li key={o.id}>
-                    <a href={hrefOf(o.id)} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-paper">
+                    <a href={hrefOf(o.id)} className="flex items-center justify-between gap-3 rounded-box px-2 py-3 transition hover:bg-paper">
                       <span className="min-w-0"><span className="mb-1 block truncate font-medium">{o.name}</span><Chip p={o} /></span>
-                      <span className="num shrink-0 text-[13px] font-semibold">{pesos(o.value)}</span>
+                      <span className="num shrink-0 text-sm font-semibold">{pesos(o.value)}</span>
                     </a>
                   </li>
                 ))}
@@ -73,7 +73,7 @@ export default function PursuitPage({ p, t, back, hrefOf }: { p: Pursuit; t: Ter
                     <p className="font-medium">{h.text}</p>
                     <p className="num text-xs text-mute">{formatDay(h.on, { month: 'short', day: 'numeric', year: 'numeric' })}{h.detail && ` · ${h.detail}`}</p>
                   </div>
-                  {h.amount !== undefined && <span className="num text-[13px] font-semibold">{pesos(h.amount)}</span>}
+                  {h.amount !== undefined && <span className="num text-sm font-semibold">{pesos(h.amount)}</span>}
                 </li>
               )
             })}

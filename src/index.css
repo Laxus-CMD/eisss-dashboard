@@ -2,16 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Colors, type sizes, radii and elevation come from src/design/tokens.ts through tailwind.config.ts. */
+
 @layer base {
   html { @apply bg-side text-ink; -webkit-text-size-adjust: 100%; }
   body { @apply font-sans text-sm; }
   :focus-visible { @apply outline outline-2 outline-offset-2 outline-ink; }
   /* Dark cards need a light ring. */
   .on-ink :focus-visible { @apply outline-white; }
+  /* Native pickers and inputs follow the theme. */
+  input, select, textarea { @apply bg-card text-ink; }
+  /* The browser's own clear button ignores the theme. Escape and backspace clear a search. */
+  input[type=search]::-webkit-search-cancel-button { appearance: none; }
 }
 
 @layer components {
-  .surface { @apply min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5; }
+  .surface { @apply min-w-0 rounded-box border border-line bg-card p-4 sm:p-6; }
+  /* A section: a grey tray with its label, holding one or more white cards. */
+  .tray { @apply flex min-w-0 flex-col rounded-box bg-tray p-1; }
+  .tray-head { @apply flex min-h-10 items-center gap-2 px-3 text-sm font-medium text-mute; }
+  .tray-body { @apply min-w-0 flex-1 rounded-inset bg-card p-4; }
   .card-title { @apply text-base font-semibold tracking-tight; }
   .num { font-variant-numeric: tabular-nums; }
 
@@ -19,25 +29,69 @@
   .ctl { min-height: 44px; }
   @media (pointer: fine) and (min-width: 768px) { .ctl { min-height: 36px; } }
 
+  /* Shared form controls. */
+  .input { @apply ctl w-full rounded-box border border-field bg-card px-3 transition-colors placeholder:text-mute hover:border-ink disabled:cursor-not-allowed disabled:border-line disabled:bg-paper disabled:text-mute max-md:text-base; }
+  .input[aria-invalid='true'] { @apply border-late; }
+  .btn { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box border border-line bg-card px-4 font-medium transition hover:border-ink disabled:pointer-events-none disabled:opacity-45; }
+  .btn-main { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box bg-ink px-4 font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-45; }
+  .btn-danger { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box border border-late/40 bg-card px-4 font-medium text-late transition hover:bg-late-bg disabled:pointer-events-none disabled:opacity-45; }
+  .label { @apply mb-1 block text-sm font-medium; }
+  .th { @apply whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-mute; }
+  .td { @apply px-3 py-3 align-top; }
+
   /* Focus on the map is drawn on the shape itself. */
   .map-link:focus-visible, .map-site:focus-visible { outline: none; }
-  .map-link:focus-visible path:last-of-type { stroke: #25231f; stroke-width: 2; stroke-opacity: 1; }
-  .map-site:focus-visible circle:last-of-type { stroke: #25231f; stroke-width: 3; }
-  .map-label { paint-order: stroke; stroke: #fff; stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-
-  /* Cards arrive one after another and are all in within half a second. */
-  .stagger > * { @apply animate-rise; }
-  .stagger > :nth-child(2) { animation-delay: 40ms; }
-  .stagger > :nth-child(3) { animation-delay: 80ms; }
-  .stagger > :nth-child(4) { animation-delay: 120ms; }
-  .stagger > :nth-child(n + 5) { animation-delay: 160ms; }
+  .map-link:focus-visible path:last-of-type { stroke: rgb(var(--ink)); stroke-width: 2; stroke-opacity: 1; }
+  .map-site:focus-visible circle:last-of-type { stroke: rgb(var(--ink)); stroke-width: 3; }
+  .map-label { paint-order: stroke; stroke: rgb(var(--card)); stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 }
 
 dialog.drawer { @apply m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-side p-0 text-ink; }
 dialog.drawer[open] { @apply animate-drawer; }
-dialog.drawer::backdrop { background: rgb(37 35 31 / 0.4); }
+dialog.drawer::backdrop, dialog.sheet::backdrop, dialog.modal::backdrop, dialog.palette::backdrop { background: rgb(18 17 15 / 0.5); }
+
+/* A panel from the right for records and forms. Full screen on phones. */
+dialog.sheet { @apply m-0 ml-auto h-dvh max-h-none w-full max-w-[640px] bg-card p-0 text-ink shadow-raised; }
+dialog.sheet[open] { animation: sheet 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes sheet { from { translate: 100% 0; } }
+dialog.modal { @apply w-[calc(100%-24px)] max-w-md rounded-box bg-card p-0 text-ink shadow-raised; }
+dialog.modal[open] { @apply animate-rise; }
+
+/* Inside a panel, sections are not boxes inside a box: a rule and space divide them. Figures sit on a quiet fill. */
+dialog.sheet .panel-section { @apply rounded-none border-0 border-t border-line bg-transparent px-0 pb-0 pt-6; }
+dialog.sheet .panel-section:first-child { @apply border-t-0 pt-0; }
+dialog.sheet .tile { @apply border-0 bg-paper; }
+
+/* Search and actions, near the top so results have room. */
+dialog.palette { @apply mx-auto mt-16 sm:mt-24 w-[calc(100%-24px)] max-w-xl overflow-hidden rounded-box border border-line bg-card p-0 text-ink shadow-raised; }
+dialog.palette[open] { @apply animate-fade; }
+
+/* Theme changes swap every color at once, without a half-done fade. */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
+
+@media print {
+  html, body { background: #fff !important; color: #000 !important; }
+  .no-print { display: none !important; }
+}
 
 /* Anyone who asks for less motion gets none. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Workspace folders: the front dips and the papers lift when pointed at. */
+@layer components {
+  .folder-front, .folder-paper { transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); transform-box: fill-box; }
+  .folder-front { transform-origin: 50% 100%; }
+  .group:hover .folder-front, .group:focus-visible .folder-front { transform: scaleY(0.9) skewX(-2deg); }
+  .group:hover .folder-paper, .group:focus-visible .folder-paper { transform: translateY(-6px); }
+  .group:hover .folder-paper + .folder-paper, .group:focus-visible .folder-paper + .folder-paper { transform: translateY(-10px) rotate(2deg); }
+  /* Bars grow in once, when their numbers arrive. */
+  .grow-in { animation: grow-in 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; transform-origin: left; }
+  @keyframes grow-in { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    .folder-front, .folder-paper { transition: none; }
+    .group:hover .folder-front, .group:hover .folder-paper { transform: none; }
+    .grow-in { animation: none; }
+  }
 }

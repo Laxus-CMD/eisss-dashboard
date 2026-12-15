@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { STAGES, type Stage } from '../../data/salesData'
 import { cn, formatDay } from '../../lib'
 import { bookedPos, daysInStage, isSlow, latest, pesos, sum, type Figures, type Pursuit } from '../../sales'
+import Picker from '../Picker'
 
 export type View = 'worktree' | 'pos' | 'closed'
 export interface Filters {
@@ -23,8 +24,8 @@ export function Chip({ p, strong }: { p: Pursuit; strong?: boolean }) {
   const [text, style] = p.outcome === 'won' ? ['Won', 'bg-good-bg text-good'] : p.outcome === 'lost' ? ['Lost', 'bg-late-bg text-late'] : isSlow(p) ? ['Slow', 'bg-soon-bg text-soon'] : ['', '']
   return (
     <span className="inline-flex flex-wrap gap-1">
-      <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium', strong ? 'bg-ink text-white' : 'bg-side')}>{stageName(p.stage)}</span>
-      {text && <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium', style)}>{text === 'Slow' && <Clock size={11} aria-hidden />}{text}</span>}
+      <span className={cn('whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium', strong ? 'bg-ink text-white' : 'bg-side')}>{stageName(p.stage)}</span>
+      {text && <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium', style)}>{text === 'Slow' && <Clock size={11} aria-hidden />}{text}</span>}
     </span>
   )
 }
@@ -67,17 +68,17 @@ export default function Records({ f, filters, set, hrefOf, onOpen }: { f: Figure
 
   const names = (key: (p: Pursuit) => string) => [...new Set(f.list.map(key))].sort().map((x): [string, string] => [x, x])
   const select = (label: string, value: string | null, all: string, items: [string, string][], onChange: (v: string | null) => void) => (
-    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} className={cn('ctl min-w-0 max-w-full rounded-[10px] border bg-card px-2.5 text-[13px] transition-colors hover:border-ink max-md:text-base', value ? 'border-ink font-semibold' : 'border-field')}>
+    <Picker aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} className={cn('ctl min-w-0 max-w-full rounded-box border bg-card px-3 text-sm transition-colors hover:border-ink max-md:text-base', value ? 'border-ink font-semibold' : 'border-field')}>
       <option value="">{all}</option>
       {items.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-    </select>
+    </Picker>
   )
   const head = (key: SortKey, label: string, className?: string) => {
     const on = sort.key === key
     const Arrow = sort.down ? ArrowUp : ArrowDown
     return (
       <th scope="col" aria-sort={on ? (sort.down ? 'descending' : 'ascending') : undefined} className={cn('bg-paper px-3 font-medium', className)}>
-        <button type="button" onClick={() => setSort({ key, down: on && !sort.down })} className={cn('ctl inline-flex items-center gap-1 whitespace-nowrap rounded hover:text-ink', on && 'font-semibold text-ink')}>
+        <button type="button" onClick={() => setSort({ key, down: on && !sort.down })} className={cn('ctl inline-flex items-center gap-1 whitespace-nowrap rounded-mark hover:text-ink', on && 'font-semibold text-ink')}>
           {label}
           {on && <Arrow size={13} aria-hidden />}
         </button>
@@ -88,16 +89,16 @@ export default function Records({ f, filters, set, hrefOf, onOpen }: { f: Figure
   return (
     <section id="records" aria-label="Records" className="surface scroll-mt-16 lg:scroll-mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Choose records" className="flex flex-wrap gap-1 rounded-2xl bg-side p-1">
+        <div role="group" aria-label="Choose records" className="flex flex-wrap gap-1 rounded-box bg-side p-1">
           {([['worktree', 'Worktree', worktree.length], ['pos', 'Booked POs', pos.length], ['closed', 'Won and lost', closed.length]] as const).map(([id, label, n]) => (
-            <button key={id} type="button" aria-pressed={view === id} onClick={() => set({ view: id })} className={cn('ctl rounded-xl px-2.5 text-[13px] font-medium transition sm:px-3', view === id ? 'bg-card font-semibold shadow-sm' : 'text-mute hover:text-ink')}>
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => set({ view: id })} className={cn('ctl rounded-box px-3 text-sm font-medium transition sm:px-3', view === id ? 'bg-card font-semibold' : 'text-mute hover:text-ink')}>
               {label} <span className="num text-mute">{n}</span>
             </button>
           ))}
         </div>
         <div className="relative w-full sm:w-64">
           <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-          <input type="search" aria-label="Search records" placeholder="Search records" value={filters.q} onChange={(e) => set({ q: e.target.value })} className="ctl w-full rounded-[10px] border border-field bg-card pl-9 pr-3 placeholder:text-mute hover:border-ink max-md:text-base" />
+          <input type="search" aria-label="Search records" placeholder="Search records" value={filters.q} onChange={(e) => set({ q: e.target.value })} className="ctl w-full rounded-box border border-field bg-card pl-9 pr-3 placeholder:text-mute hover:border-ink max-md:text-base" />
         </div>
       </div>
 
@@ -110,12 +111,12 @@ export default function Records({ f, filters, set, hrefOf, onOpen }: { f: Figure
       </div>
 
       <div className="mt-3 flex min-h-9 flex-wrap items-center gap-2">
-        <p data-total className="num mr-1 text-[13px]" aria-live="polite">
+        <p data-total className="num mr-1 text-sm" aria-live="polite">
           <b className="font-semibold">{view === 'pos' ? plural(pos.length, 'PO') : plural(rows.length, 'pursuit')}</b>
           {view !== 'closed' && <span className="text-mute"> · {pesos(total)} {view === 'pos' ? 'booked' : 'pipeline'}</span>}
         </p>
         {chips.map((c) => (
-          <button key={c.label} type="button" onClick={() => set(c.off)} aria-label={`Remove filter ${c.label}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-ink px-3 text-xs font-medium text-white active:scale-[0.97]">
+          <button key={c.label} type="button" onClick={() => set(c.off)} aria-label={`Remove filter ${c.label}`} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-ink px-3 text-xs font-medium text-white">
             {c.label}
             <X size={13} aria-hidden />
           </button>
@@ -126,7 +127,7 @@ export default function Records({ f, filters, set, hrefOf, onOpen }: { f: Figure
       {(view === 'pos' ? pos.length : rows.length) === 0 ? (
         <div className="grid justify-items-center gap-3 py-12 text-center">
           <p className="text-mute">{view === 'pos' ? 'No booked POs match' : 'No pursuits match'}</p>
-          <button type="button" onClick={() => set({ ...NONE, view })} className="ctl rounded-full border border-line px-4 font-medium hover:bg-paper">Clear filters</button>
+          <button type="button" onClick={() => set({ ...NONE, view })} className="ctl rounded-box border border-line px-4 font-medium hover:bg-paper">Clear filters</button>
         </div>
       ) : view === 'pos' ? (
         <table className="mt-2 w-full max-md:block">
@@ -139,13 +140,13 @@ export default function Records({ f, filters, set, hrefOf, onOpen }: { f: Figure
           <tbody className="max-md:block">
             {pos.map((x) => (
               <tr key={x.number} data-po={x.number} className="relative border-t border-line transition-colors first:border-0 hover:bg-paper max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:py-3">
-                <td className="num whitespace-nowrap px-3 py-3 text-[13px] font-medium max-md:order-3 max-md:p-0 max-md:text-xs max-md:text-mute">{x.number}</td>
+                <td className="num whitespace-nowrap px-3 py-3 text-sm font-medium max-md:order-3 max-md:p-0 max-md:text-xs max-md:text-mute">{x.number}</td>
                 <td className="px-3 py-3 max-md:order-1 max-md:p-0">
                   <a href={hrefOf(x.pursuit.id)} onClick={onOpen} className="font-semibold after:absolute after:inset-0">{x.pursuit.name}</a>
                   <span className="block text-xs text-mute">{x.pursuit.account}</span>
                 </td>
-                <td className="px-3 py-3 text-[13px] max-md:hidden">{x.pursuit.owner}</td>
-                <td className="num whitespace-nowrap px-3 py-3 text-[13px] max-md:order-4 max-md:p-0 max-md:text-right max-md:text-xs max-md:text-mute">{formatDay(x.receivedOn)}</td>
+                <td className="px-3 py-3 text-sm max-md:hidden">{x.pursuit.owner}</td>
+                <td className="num whitespace-nowrap px-3 py-3 text-sm max-md:order-4 max-md:p-0 max-md:text-right max-md:text-xs max-md:text-mute">{formatDay(x.receivedOn)}</td>
                 <td className="num whitespace-nowrap px-3 py-3 text-right font-semibold max-md:order-2 max-md:p-0">{pesos(x.amount)}</td>
               </tr>
             ))}
@@ -171,19 +172,19 @@ export default function Records({ f, filters, set, hrefOf, onOpen }: { f: Figure
           </thead>
           <tbody className="max-md:block">
             {rows.map((p) => (
-              <tr key={p.id} data-row={p.id} className="relative border-t border-line transition-colors first:border-0 hover:bg-paper max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-3 max-md:gap-y-1.5 max-md:py-3">
+              <tr key={p.id} data-row={p.id} className="relative border-t border-line transition-colors first:border-0 hover:bg-paper max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-3 max-md:gap-y-2 max-md:py-3">
                 <td className="px-3 py-3 max-md:p-0">
                   <a href={hrefOf(p.id)} onClick={onOpen} className="font-semibold after:absolute after:inset-0">{p.name}</a>
                   <span className="block text-xs text-mute">{p.account} · {p.place.split(',')[0]}</span>
                 </td>
                 <td className="px-3 py-3 max-md:order-3 max-md:col-span-2 max-md:p-0"><Chip p={p} /></td>
-                <td className="num whitespace-nowrap px-3 py-3 text-[13px] max-xl:hidden">{p.outcome === 'open' ? `${daysInStage(p)} days` : <span className="text-mute">Closed</span>}</td>
-                <td className="px-3 py-3 text-[13px] max-md:order-4 max-md:col-span-2 max-md:p-0">
+                <td className="num whitespace-nowrap px-3 py-3 text-sm max-xl:hidden">{p.outcome === 'open' ? `${daysInStage(p)} days` : <span className="text-mute">Closed</span>}</td>
+                <td className="px-3 py-3 text-sm max-md:order-4 max-md:col-span-2 max-md:p-0">
                   {latest(p).text}
                   <span className="num block text-xs text-mute max-md:inline"> {formatDay(latest(p).on)}<span className="lg:hidden"> · {p.owner}</span></span>
                 </td>
-                <td className="whitespace-nowrap px-3 py-3 text-[13px] max-lg:hidden">{p.owner}</td>
-                <td className={cn('num whitespace-nowrap px-3 py-3 text-right max-md:order-2 max-md:p-0', p.value === null ? 'text-[13px] text-mute' : 'font-semibold')}>
+                <td className="whitespace-nowrap px-3 py-3 text-sm max-lg:hidden">{p.owner}</td>
+                <td className={cn('num whitespace-nowrap px-3 py-3 text-right max-md:order-2 max-md:p-0', p.value === null ? 'text-sm text-mute' : 'font-semibold')}>
                   {pesos(p.value)}
                   <ChevronRight size={14} aria-hidden className="ml-1 inline text-mute max-md:hidden" />
                 </td>

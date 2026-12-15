@@ -1,54 +1,102 @@
 import {
-  BarChart3, Bell, FileBarChart, FolderKanban, GanttChartSquare, KanbanSquare, LayoutDashboard, ListChecks, Map, ScrollText, Settings, ShoppingCart, TrendingUp, Users, Wallet,
+  Boxes, CheckCheck, FileBarChart, FolderKanban, LayoutDashboard, ListChecks, Map, Receipt, ScrollText, ShoppingCart, SlidersHorizontal, TrendingUp, Users, Wallet, Database, ClipboardList, Flag,
   type LucideIcon,
 } from 'lucide-react'
 import { useMemo, useSyncExternalStore } from 'react'
 
-export type NavEntry = { icon: LucideIcon; label: string; items?: string[] }
+/**
+ * A page id is the page's original label. It makes the address, so links keep working when a name changes.
+ * `items` open under the entry in the menu. `views` are sibling pages shown as tabs at the top of the page.
+ */
+export type NavEntry = { icon: LucideIcon; label: string; items?: string[]; views?: string[] }
+export type NavSection = { title?: string; collapsible?: boolean; entries: NavEntry[] }
 
-export const NAV: { title: string; entries: NavEntry[] }[] = [
+/** Grouped by the job people come to do. Two levels at most. */
+export const NAV: NavSection[] = [
   {
-    title: 'Workspace',
     entries: [
       { icon: LayoutDashboard, label: 'Dashboard' },
-      { icon: Map, label: 'Territories' },
       { icon: ListChecks, label: 'My Tasks' },
-      { icon: Bell, label: 'Notifications', items: ['For Approval - Cost Entries'] },
+      { icon: CheckCheck, label: 'Approvals', items: ['For Approval - Cost Entries', 'For Approval - Purchase Requisitions', 'For Approval - Purchase Orders', 'For Approval - Request for Payment'] },
     ],
   },
   {
-    title: 'Execution',
+    title: 'Sales',
     entries: [
-      { icon: FolderKanban, label: 'Projects', items: ['Add/Edit Projects', 'Project Tasks', 'Cost Entries'] },
-      { icon: ShoppingCart, label: 'Procurement', items: ['Purchase Requisitions', 'Purchase Orders'] },
-      { icon: Wallet, label: 'Finance', items: ['Request for Payment', 'Cash Advances', 'Project Milestones'] },
-      { icon: KanbanSquare, label: 'Kanban' },
-      { icon: GanttChartSquare, label: 'Gantt' },
-    ],
-  },
-  {
-    title: 'Reports',
-    entries: [
-      { icon: FileBarChart, label: 'Project Comparison Reports' },
-      { icon: BarChart3, label: 'Variance Reports' },
+      { icon: Map, label: 'Territories' },
       { icon: TrendingUp, label: 'Sales Reports' },
     ],
   },
   {
-    title: 'Settings',
+    title: 'Projects',
     entries: [
-      { icon: Users, label: 'Manage User', items: ['Add/Edit Users', 'Roles & Permissions'] },
-      { icon: Settings, label: 'Pre Data Setup', items: ['Cost Centers', 'Work Order Categories', 'Work Order Accounts', 'Chart of Accounts', 'Customers', 'Vendors', 'Employees', 'Items'] },
+      { icon: FolderKanban, label: 'Add/Edit Projects' },
+      { icon: ClipboardList, label: 'Project Tasks', views: ['Project Tasks', 'Kanban', 'Gantt'] },
+      { icon: Receipt, label: 'Cost Entries' },
+      { icon: Boxes, label: 'Material Requests', views: ['Material Requests', 'Project Material Usages'] },
+      { icon: FileBarChart, label: 'Variance Reports', views: ['Variance Reports', 'Project Comparison Reports'] },
+    ],
+  },
+  {
+    title: 'Finance',
+    entries: [
+      { icon: ShoppingCart, label: 'Purchase Requisitions', views: ['Purchase Requisitions', 'Purchase Orders'] },
+      { icon: Wallet, label: 'Request for Payment' },
+      { icon: Wallet, label: 'Cash Advances' },
+      { icon: Flag, label: 'Project Milestones' },
+    ],
+  },
+  {
+    title: 'Admin',
+    collapsible: true,
+    entries: [
+      { icon: Users, label: 'Add/Edit Users', views: ['Add/Edit Users', 'Roles & Permissions'] },
+      { icon: Database, label: 'Cost Centers', views: ['Cost Centers', 'Work Order Categories', 'Work Order Accounts', 'Chart of Accounts', 'Customers', 'Vendors', 'Employees', 'Items'] },
       { icon: ScrollText, label: 'Audit Logs' },
+      { icon: SlidersHorizontal, label: 'Preferences' },
     ],
   },
 ]
 
+/** What people see. Anything not listed shows its id. */
+const NAMES: Record<string, string> = {
+  'For Approval - Cost Entries': 'Cost Entries',
+  'For Approval - Purchase Requisitions': 'Purchase Requisitions',
+  'For Approval - Purchase Orders': 'Purchase Orders',
+  'For Approval - Request for Payment': 'Requests for Payment',
+  'Add/Edit Projects': 'Projects',
+  'Project Tasks': 'Tasks',
+  Kanban: 'Board',
+  Gantt: 'Timeline',
+  'Material Requests': 'Materials',
+  'Project Material Usages': 'Usage',
+  'Variance Reports': 'Project Reports',
+  'Project Comparison Reports': 'Comparison',
+  'Purchase Requisitions': 'Purchasing',
+  'Purchase Orders': 'Orders',
+  'Request for Payment': 'Requests for Payment',
+  'Project Milestones': 'Milestones and Billing',
+  'Add/Edit Users': 'Users and Roles',
+  'Roles & Permissions': 'Roles',
+  'Cost Centers': 'Master Data',
+  'Audit Logs': 'Audit Log',
+}
+/** Names for the tabs, where the menu name would repeat the group. */
+const TAB_NAMES: Record<string, string> = { 'Project Tasks': 'List', 'Material Requests': 'Requests', 'Variance Reports': 'Variance', 'Purchase Requisitions': 'Requisitions', 'Add/Edit Users': 'Users', 'Cost Centers': 'Cost Centers' }
+export const nameOf = (id: string) => NAMES[id] ?? id
+export const tabName = (id: string) => TAB_NAMES[id] ?? nameOf(id)
+
+/** The menu entry a page belongs to, and its section. */
+export function placeOf(id: string) {
+  for (const s of NAV) for (const e of s.entries) if (e.label === id || e.items?.includes(id) || e.views?.includes(id)) return { section: s, entry: e }
+  return undefined
+}
+
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 export const href = (label: string) => (label === 'Dashboard' ? '#/' : `#/${slug(label)}`)
 
-/** Every page a link can open: entries without children, and the children. */
-export const PAGES = NAV.flatMap((s) => s.entries.flatMap((e) => (e.items ?? [e.label]).map((label) => ({ label, icon: e.icon }))))
+/** Every page a link can open. */
+export const PAGES = NAV.flatMap((s) => s.entries.flatMap((e) => [...new Set(e.items ?? e.views ?? [e.label])].map((label) => ({ label, icon: e.icon, section: s.title }))))
 
 const subscribe = (fn: () => void) => {
   window.addEventListener('hashchange', fn)
