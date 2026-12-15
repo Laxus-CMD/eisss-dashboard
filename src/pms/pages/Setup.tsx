@@ -29,7 +29,7 @@ const MASTERS: Record<string, Master> = {
     title: 'Cost Centers', table: 'costCenters', type: 'Cost center', label: text('code'),
     fields: [{ key: 'code', label: 'Code', required: true, unique: true }, { key: 'name', label: 'Name', required: true }, { key: 'department', label: 'Department group', type: 'select', options: opt(DEPARTMENT_GROUPS), required: true }],
     cols: () => [{ key: 'code', label: 'Code', render: (r) => <span className="num font-medium">{text('code')(r)}</span>, sort: text('code') }, { key: 'name', label: 'Name', render: text('name'), sort: text('name') }, { key: 'dep', label: 'Department group', render: text('department'), sort: text('department') }],
-    inUse: (db, r) => db.projects.flatMap((p) => p.budgets).filter((b) => b.costCenterId === r.id).length,
+    inUse: (db, r) => db.projects.flatMap((p) => p.budgets).filter((b) => b.costCenterId === r.id).length + [...db.prs, ...db.pos].flatMap((d) => d.lines).filter((l) => l.costCenterId === r.id).length + db.liqs.flatMap((l) => l.lines).filter((l) => l.costCenterId === r.id).length,
   },
   'Work Order Categories': {
     title: 'Work Order Categories', table: 'categories', type: 'Work order category', label: text('name'),
@@ -47,7 +47,7 @@ const MASTERS: Record<string, Master> = {
     title: 'Chart of Accounts', table: 'accounts', type: 'Chart of account', label: (r) => `${r.code} ${r.name}`,
     fields: [{ key: 'code', label: 'Code', required: true, unique: true }, { key: 'name', label: 'Name', required: true }, { key: 'type', label: 'Type', type: 'select', required: true, options: opt(ACCOUNT_TYPE_ORDER) }, { key: 'woAccountId', label: 'Work order account', type: 'select', required: true, options: (db) => db.woAccounts.map((w) => ({ value: w.id, label: w.name })), hint: 'Category › work order account › chart of account. The wizard filters accounts by this chain.' }],
     cols: (db) => [{ key: 'code', label: 'Code', render: (r) => <span className="num font-medium">{text('code')(r)}</span>, sort: text('code') }, { key: 'name', label: 'Name', render: text('name'), sort: text('name') }, { key: 'type', label: 'Type', render: text('type'), sort: text('type') }, { key: 'woa', label: 'Work order account', render: (r) => db.woAccounts.find((w) => w.id === r.woAccountId)?.name ?? '—', hideBelow: 'md' }],
-    inUse: (db, r) => db.projects.flatMap((p) => p.budgets).filter((b) => b.accountId === r.id).length,
+    inUse: (db, r) => db.projects.flatMap((p) => p.budgets).filter((b) => b.accountId === r.id).length + db.liqs.flatMap((l) => l.lines).filter((l) => l.accountId === r.id).length,
   },
   Customers: {
     title: 'Customers', table: 'customers', type: 'Customer', label: text('name'), importable: true,
@@ -59,19 +59,19 @@ const MASTERS: Record<string, Master> = {
     title: 'Vendors', table: 'vendors', type: 'Vendor', label: text('name'), importable: true,
     fields: [{ key: 'name', label: 'Vendor name', required: true, unique: true }, { key: 'contact', label: 'Contact' }, { key: 'email', label: 'Email', type: 'email' }, { key: 'phone', label: 'Phone' }, { key: 'city', label: 'City' }, { key: 'province', label: 'Province' }, { key: 'tin', label: 'TIN', hint: 'Format 000-000-000-000' }, { key: 'vatRegistered', label: 'VAT registered', type: 'check' }],
     cols: () => [{ key: 'name', label: 'Vendor', render: (r) => <span className="font-medium">{text('name')(r)}</span>, sort: text('name') }, { key: 'loc', label: 'Location', render: (r) => `${r.city}, ${r.province}`, hideBelow: 'md' }, { key: 'tin', label: 'TIN', render: (r) => <span className="num">{text('tin')(r)}</span>, hideBelow: 'lg' }, { key: 'vat', label: 'VAT', render: (r) => (r.vatRegistered ? <Chip tone="info">VAT</Chip> : <Chip>Non-VAT</Chip>) }],
-    inUse: (db, r) => db.prs.filter((p) => p.vendorId === r.id).length + db.entries.flatMap((e) => e.lines).filter((l) => l.vendorId === r.id).length,
+    inUse: (db, r) => db.prs.filter((p) => p.vendorId === r.id).length + db.pos.filter((p) => p.vendorId === r.id).length + db.entries.flatMap((e) => e.lines).filter((l) => l.vendorId === r.id).length,
   },
   Employees: {
     title: 'Employees', table: 'employees', type: 'Employee', label: (r) => `${r.firstName} ${r.lastName}`, importable: true,
     fields: [{ key: 'firstName', label: 'First name', required: true }, { key: 'lastName', label: 'Last name', required: true }, { key: 'position', label: 'Position', required: true }, { key: 'email', label: 'Email', type: 'email', unique: true }, { key: 'phone', label: 'Phone' }, { key: 'isProjectManager', label: 'Can be a project manager', type: 'check' }, { key: 'isProponent', label: 'Can be a proponent (project lead)', type: 'check' }],
     cols: (db) => [{ key: 'name', label: 'Name', render: (r) => <span className="font-medium">{`${r.firstName} ${r.lastName}`}<span className="block text-xs font-normal text-mute">{text('email')(r)}</span></span>, sort: (r) => `${r.lastName}` }, { key: 'pos', label: 'Position', render: text('position'), sort: text('position') }, { key: 'flags', label: 'Can lead', render: (r) => <span className="flex flex-wrap gap-1">{r.isProjectManager ? <Chip tone="info">Manager</Chip> : null}{r.isProponent ? <Chip>Proponent</Chip> : null}</span> }, { key: 'user', label: 'Sign-in', render: (r) => (r.userId ? db.users.find((u) => u.id === r.userId)?.email ?? '—' : <span className="text-mute">None</span>), hideBelow: 'lg' }],
-    inUse: (db, r) => db.projects.filter((p) => p.managerId === r.id || p.proponentId === r.id).length + db.tasks.filter((t) => t.assigneeId === r.id).length,
+    inUse: (db, r) => db.projects.filter((p) => p.managerId === r.id || p.proponentId === r.id).length + db.tasks.filter((t) => t.assigneeId === r.id).length + db.users.filter((u) => u.employeeId === r.id).length,
   },
   Items: {
     title: 'Items', table: 'items', type: 'Item', label: text('name'),
     fields: [{ key: 'code', label: 'Code', required: true, unique: true }, { key: 'name', label: 'Name', required: true }, { key: 'unit', label: 'Unit', required: true }, { key: 'unitPrice', label: 'Unit price', type: 'number', required: true }],
     cols: () => [{ key: 'code', label: 'Code', render: (r) => <span className="num font-medium">{text('code')(r)}</span>, sort: text('code') }, { key: 'name', label: 'Name', render: text('name'), sort: text('name') }, { key: 'unit', label: 'Unit', render: text('unit') }, { key: 'price', label: 'Unit price', align: 'right', render: (r) => peso(Number(r.unitPrice), true), sort: (r) => Number(r.unitPrice) }],
-    inUse: (db, r) => db.prs.flatMap((p) => p.lines).filter((l) => l.itemId === r.id).length + db.materials.flatMap((m) => m.items).filter((i) => i.itemId === r.id).length,
+    inUse: (db, r) => [...db.prs, ...db.pos].flatMap((d) => d.lines).filter((l) => l.itemId === r.id).length + db.materials.flatMap((m) => m.items).filter((i) => i.itemId === r.id).length,
   },
 }
 
@@ -107,7 +107,7 @@ export function MasterData({ page }: { page: string }) {
       <Ask open={!!del} onClose={() => setDel(null)} title={using ? `${del && m.label(del)} is in use` : `Delete ${del && m.label(del)}?`} body={using ? `${using} records still point to it. Change those first.` : 'This cannot be undone.'} confirm={using ? 'OK' : 'Delete'} danger={!using}
         onConfirm={() => {
           if (del && !using) {
-            commit({ action: 'delete', type: m.type, refId: del.id, ref: m.label(del), old: Object.fromEntries(m.fields.map((f) => [f.key, del[f.key]])), new: null }, (d) => { (d[m.table] as unknown as Row[]).splice((d[m.table] as unknown as Row[]).findIndex((x) => x.id === del.id), 1) })
+            commit({ action: 'delete', type: m.type, refId: del.id, ref: m.label(del), old: Object.fromEntries(m.fields.map((f) => [f.key, del[f.key]])), new: null }, (d) => { (d as unknown as Record<string, Row[]>)[m.table] = (d[m.table] as unknown as Row[]).filter((x) => x.id !== del.id) })
             toast(`${m.label(del)} deleted`)
           }
           setDel(null)
@@ -126,7 +126,7 @@ function MasterForm({ m, row, onClose }: { m: Master; row?: Row; onClose: () => 
     const x: Record<string, string> = {}
     for (const f of m.fields) {
       const v = d[f.key]
-      if (f.required && (v === '' || v === undefined)) x[f.key] = `${f.label} is required.`
+      if (f.required && String(v ?? '').trim() === '') x[f.key] = `${f.label} is required.`
       if (f.type === 'email' && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v))) x[f.key] = 'Enter a valid email address.'
       if (f.type === 'number' && v !== '' && !(Number(v) >= 0)) x[f.key] = `${f.label} must be zero or more.`
       if (f.unique && v && rows.some((r) => r.id !== d.id && String(r[f.key]).trim().toLowerCase() === String(v).trim().toLowerCase())) x[f.key] = `Another record already has this ${f.label.toLowerCase()}.`
@@ -207,6 +207,8 @@ function ImportSheet({ m, onClose }: { m: Master; onClose: () => void }) {
       }
       return { row, errors }
     }))
+    const dropped = lines.length - 1 - 500
+    if (dropped > 0) toast(`Only the first 500 rows were read. ${dropped} more were left out, so split the file.`)
   }
   const good = staged?.filter((s) => !s.errors.length) ?? []
   return (
