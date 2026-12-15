@@ -1,7 +1,8 @@
 import { Plus, Receipt, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { addDays, PAYMENT_METHODS, TODAY, type Invoice, type LiqLine, type LiqStatus, type Liquidation, type Milestone, type MilestoneStatus, type PaymentMethod } from '../model'
+import { addDays, PAYMENT_METHODS, type Invoice, type LiqLine, type LiqStatus, type Liquidation, type Milestone, type MilestoneStatus, type PaymentMethod } from '../model'
+import { today } from '../clock'
 import { invoiceStatus, liquidationTotals, nextNumber, submitAllowed, SUBMIT_WHY, paidOn, peso, shortPeso, signers, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, day, Dl, Empty, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col } from '../ui'
@@ -65,7 +66,7 @@ function LiqSheet({ id, onClose }: { id: string; onClose: () => void }) {
       const x = d.liqs.find((k) => k.id === l.id)!
       x.status = mv.to
       x.rejectReason = reason
-      x.history.push({ action: mv.done, by: user.id, at: TODAY, ...(reason ? { remarks: reason } : {}) })
+      x.history.push({ action: mv.done, by: user.id, at: today(), ...(reason ? { remarks: reason } : {}) })
     })
     toast(`${l.number} ${mv.done.toLowerCase()}`)
   }
@@ -124,11 +125,11 @@ function LiqForm({ onClose }: { onClose: () => void }) {
     setE(x)
     if (Object.keys(x).length) return
     const id = uid('liq')
-    const series = nextNumber(db, `LIQ-${TODAY.slice(0, 4)}`, db.liqs.map((k) => k.number))
+    const series = nextNumber(db, `LIQ-${today().slice(0, 4)}`, db.liqs.map((k) => k.number))
     const number = series.number
     commit({ action: 'create', type: 'Liquidation', refId: id, ref: number, old: null, new: { status: submit ? 'Submitted' : 'Draft', total_gross: t.gross } }, (d) => {
       d.seq[series.key] = series.n
-      d.liqs.unshift({ ...draft, id, number, status: submit ? 'Submitted' : 'Draft', history: [{ action: 'Created', by: user.id, at: TODAY }, ...(submit ? [{ action: 'Submitted', by: user.id, at: TODAY }] : [])] })
+      d.liqs.unshift({ ...draft, id, number, status: submit ? 'Submitted' : 'Draft', history: [{ action: 'Created', by: user.id, at: today() }, ...(submit ? [{ action: 'Submitted', by: user.id, at: today() }] : [])] })
     })
     toast(`${number} ${submit ? 'submitted' : 'saved'}`)
     onClose()
@@ -144,7 +145,7 @@ function LiqForm({ onClose }: { onClose: () => void }) {
           <section key={l.id} aria-label={`Receipt ${i + 1}`} className="rounded-box border border-line bg-card p-3">
             <div className="mb-2 flex items-center justify-between"><h3 className="inline-flex items-center gap-2 font-semibold"><Receipt size={15} aria-hidden />Receipt {i + 1}</h3><IconBtn label={`Remove receipt ${i + 1}`} onClick={() => setLines(lines.filter((_, k) => k !== i))}><Trash2 size={14} /></IconBtn></div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Date">{(p) => <input {...p} type="date" max={TODAY} value={l.date} onChange={(ev) => up(i, { date: ev.target.value })} className="input" />}</Field>
+              <Field label="Date">{(p) => <input {...p} type="date" max={today()} value={l.date} onChange={(ev) => up(i, { date: ev.target.value })} className="input" />}</Field>
               <Field label="Payee">{(p) => <input {...p} value={l.payee} onChange={(ev) => up(i, { payee: ev.target.value })} className="input" />}</Field>
               <Field label="TIN">{(p) => <input {...p} value={l.tin} onChange={(ev) => up(i, { tin: ev.target.value })} className="input num" />}</Field>
               <Field label="OR / SI #">{(p) => <input {...p} value={l.receipt} onChange={(ev) => up(i, { receipt: ev.target.value })} className="input" />}</Field>
@@ -157,7 +158,7 @@ function LiqForm({ onClose }: { onClose: () => void }) {
           </section>
         ))}
         {e.lines && <Note tone="late">{e.lines}</Note>}
-        <button type="button" className="btn w-fit" disabled={!project} onClick={() => setLines([...lines, { id: uid('ll'), date: TODAY, payee: '', tin: '', receipt: '', vatable: true, gross: 0, ewtRate: 0, particulars: '', costCenterId: project?.budgets[0]?.costCenterId ?? '', accountId: project?.budgets[0]?.accountId ?? '' }])}><Plus size={15} aria-hidden />Add receipt</button>
+        <button type="button" className="btn w-fit" disabled={!project} onClick={() => setLines([...lines, { id: uid('ll'), date: today(), payee: '', tin: '', receipt: '', vatable: true, gross: 0, ewtRate: 0, particulars: '', costCenterId: project?.budgets[0]?.costCenterId ?? '', accountId: project?.budgets[0]?.accountId ?? '' }])}><Plus size={15} aria-hidden />Add receipt</button>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label="Receipts" value={peso(t.gross, true)} /><Tile label="Input tax" value={peso(t.inputTax, true)} /><Tile label="EWT" value={peso(t.ewt, true)} /><Tile label={t.reimburse ? 'Reimburse' : 'Return'} value={peso(t.reimburse || t.balance, true)} />
         </div>
@@ -177,7 +178,7 @@ export function Milestones() {
   const list = db.milestones.filter((m) => m.projectId === projectId).sort((a, b) => a.due.localeCompare(b.due))
   const allInv = db.milestones.flatMap((m) => m.invoices)
   const outstanding = sum(allInv.filter((i) => i.stored !== 'Cancelled' && i.stored !== 'Draft'), (i) => i.amount - paidOn(i))
-  const overdue = allInv.filter((i) => ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i)) && i.due < TODAY)
+  const overdue = allInv.filter((i) => ['Unpaid', 'Partially Paid', 'Sent'].includes(invoiceStatus(i)) && i.due < today())
   const chart = list.map((m) => ({ name: m.name, Due: m.amountDue, Invoiced: sum(m.invoices.filter((i) => i.stored !== 'Cancelled'), (i) => i.amount), Paid: sum(m.invoices, paidOn) }))
   const edit = can('milestones.edit')
   return (
@@ -264,7 +265,7 @@ function MiniForm({ title, onClose, onSave, children }: { title: string; onClose
 
 function MilestoneForm({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const { db } = useSession()
-  const [d, setD] = useState({ name: '', description: '', amount: '', due: addDays(TODAY, 30) })
+  const [d, setD] = useState({ name: '', description: '', amount: '', due: addDays(today(), 30) })
   const [e, setE] = useState<Record<string, string>>({})
   return (
     <MiniForm title="New milestone" onClose={onClose} onSave={() => {
@@ -291,7 +292,7 @@ function InvoiceForm({ m, onClose }: { m: Milestone; onClose: () => void }) {
   const { db } = useSession()
   const allNumbers = db.milestones.flatMap((k) => k.invoices.map((i) => i.number.toLowerCase()))
   const left = m.amountDue - sum(m.invoices.filter((i) => i.stored !== 'Cancelled'), (i) => i.amount)
-  const [d, setD] = useState({ number: '', amount: String(left), issued: TODAY, due: addDays(TODAY, 30), stored: 'Sent' as Invoice['stored'] })
+  const [d, setD] = useState({ number: '', amount: String(left), issued: today(), due: addDays(today(), 30), stored: 'Sent' as Invoice['stored'] })
   const [e, setE] = useState<Record<string, string>>({})
   return (
     <MiniForm title={`Issue invoice · ${m.name}`} onClose={onClose} onSave={() => {
@@ -321,7 +322,7 @@ function InvoiceForm({ m, onClose }: { m: Milestone; onClose: () => void }) {
 
 function PaymentForm({ m, inv, onClose }: { m: Milestone; inv: Invoice; onClose: () => void }) {
   const bal = inv.amount - paidOn(inv)
-  const [d, setD] = useState({ reference: '', amount: String(bal), date: TODAY, method: 'Bank Transfer' as PaymentMethod, notes: '' })
+  const [d, setD] = useState({ reference: '', amount: String(bal), date: today(), method: 'Bank Transfer' as PaymentMethod, notes: '' })
   const [e, setE] = useState<Record<string, string>>({})
   return (
     <MiniForm title={`Log payment · ${inv.number}`} onClose={onClose} onSave={() => {
@@ -330,7 +331,7 @@ function PaymentForm({ m, inv, onClose }: { m: Milestone; inv: Invoice; onClose:
       const a = Number(d.amount)
       if (!(a > 0)) x.amount = 'Enter the amount paid.'
       else if (a > bal + 0.005) x.amount = `The balance is only ${peso(bal, true)}.`
-      if (d.date > TODAY) x.date = 'Payment date cannot be in the future.'
+      if (d.date > today()) x.date = 'Payment date cannot be in the future.'
       if (inv.stored === 'Draft' || inv.stored === 'Cancelled') x.amount = 'Send the invoice before logging a payment on it.'
       setE(x)
       if (Object.keys(x).length) return
@@ -348,7 +349,7 @@ function PaymentForm({ m, inv, onClose }: { m: Milestone; inv: Invoice; onClose:
       <Field label="Reference" required error={e.reference}>{(p) => <input {...p} value={d.reference} onChange={(ev) => setD({ ...d, reference: ev.target.value })} className="input" />}</Field>
       <Field label="Amount paid" required error={e.amount} hint={`Balance: ${peso(bal, true)}`}>{(p) => <input {...p} inputMode="decimal" value={d.amount} onChange={(ev) => setD({ ...d, amount: ev.target.value })} className="input num" />}</Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Payment date" error={e.date}>{(p) => <input {...p} type="date" max={TODAY} value={d.date} onChange={(ev) => setD({ ...d, date: ev.target.value })} className="input" />}</Field>
+        <Field label="Payment date" error={e.date}>{(p) => <input {...p} type="date" max={today()} value={d.date} onChange={(ev) => setD({ ...d, date: ev.target.value })} className="input" />}</Field>
         <Field label="Method">{(p) => <Picker {...p} value={d.method} onChange={(ev) => setD({ ...d, method: ev.target.value as PaymentMethod })} className="input">{PAYMENT_METHODS.map((x) => <option key={x}>{x}</option>)}</Picker>}</Field>
       </div>
       <Field label="Notes">{(p) => <input {...p} value={d.notes} onChange={(ev) => setD({ ...d, notes: ev.target.value })} className="input" />}</Field>
