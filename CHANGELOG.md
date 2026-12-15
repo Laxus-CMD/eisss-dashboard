@@ -10,6 +10,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 - The schedule, budget, workload and receivables panels moved from the Dashboard to Project Reports and Milestones and Billing. (#12) (a372c74)
 - The Dashboard has two new views that show charts first. Executives and administrators get the Overview: sales, pipeline, projects and money to collect. Everyone else gets My work: their projects, what needs them and what is due next. Administrators can switch between the two. Projects now has saved views and a detail pane in place of the status and class menus. (#4) (449879c)
+- design: Give every page roomier cards and one shared look (#16) (3e7e0a8)
 
 ### Changed
 
