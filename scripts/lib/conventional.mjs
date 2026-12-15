@@ -28,8 +28,11 @@ export function parse(subject, body = '') {
 /** Messages git writes itself, which the hook lets through. */
 export const isGitGenerated = (subject) => /^(Merge|Revert ")|^(fixup|squash|amend)! /.test(subject)
 
-/** Commits the changelog never records: its own bookkeeping. */
-export const isBookkeeping = (c) => !!c && (c.type === 'release' || c.scope === 'changelog' || (c.type === 'chore' && c.scope === 'release'))
+/**
+ * Commits the changelog never records: its own bookkeeping. That is the bot's `chore(changelog)`, the scribe's
+ * `docs(changelog)` polish and `release` commits. Real work scoped to the changelog, such as `fix(changelog)`, is recorded.
+ */
+export const isBookkeeping = (c) => !!c && (c.type === 'release' || (c.scope === 'changelog' && (c.type === 'chore' || c.type === 'docs')) || (c.type === 'chore' && c.scope === 'release'))
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 
