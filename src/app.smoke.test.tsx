@@ -1,39 +1,52 @@
 // Opens every page of the app in a browser-like DOM and fails if any page throws while drawing.
+// Runs once with full access, so every page really draws, and once as a role that can open only some of them.
+import './test/dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { href, PAGES } from './nav'
+import { canOpen } from './pms/access'
+import { getDb, switchUser } from './pms/store'
 
-{
-  // jsdom lacks these browser features the app uses.
-  window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never
-  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.open = true }
-  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.open = false }
-  window.scrollTo = () => {}
-  Element.prototype.scrollIntoView = () => {}
-  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-}
-afterAll(() => vi.restoreAllMocks())
+const NO_ACCESS = /don't have access/
+const errors: unknown[] = []
+const root = document.createElement('div')
+document.body.append(root)
+const app = createRoot(root)
 
-describe('every page opens', async () => {
-  const { PAGES, href } = await import('./nav')
-  const { default: App } = await import('./App')
-  const root = document.createElement('div')
-  document.body.append(root)
-  const errors: unknown[] = []
+beforeAll(async () => {
   vi.spyOn(console, 'error').mockImplementation((...a) => { if (!String(a[0]).includes('width(0) and height(0)')) errors.push(a) })
-  const app = createRoot(root)
   await act(async () => app.render(<App />))
+})
+afterAll(async () => { await act(async () => app.unmount()); vi.restoreAllMocks() })
 
-  for (const p of [...PAGES, { label: 'Territories' }]) {
-    it(p.label, async () => {
-      errors.length = 0
-      await act(async () => { window.location.hash = href(p.label).slice(1); window.dispatchEvent(new HashChangeEvent('hashchange')) })
-      // Lazy pages load their code on first open.
-      for (let i = 0; i < 100 && !root.querySelector('main h1'); i++) await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
-      expect(root.querySelector('[role="alert"]')?.textContent ?? '').not.toMatch(/could not open/)
-      expect(root.querySelector('main h1')).not.toBeNull()
-      expect(errors).toEqual([])
-    })
-  }
+const roleNamed = (name: string) => getDb().roles.find((r) => r.name === name)!
+const signInAs = (role: string) => act(async () => switchUser(getDb().users.find((u) => u.roleId === roleNamed(role).id)!.id))
+
+/** Opens a page and returns its heading, once lazy code has loaded. */
+async function open(label: string) {
+  errors.length = 0
+  await act(async () => { window.location.hash = href(label).slice(1); window.dispatchEvent(new HashChangeEvent('hashchange')) })
+  for (let i = 0; i < 100 && !root.querySelector('main h1'); i++) await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+  expect(root.querySelector('[role="alert"]')?.textContent ?? '').not.toMatch(/could not open/)
+  expect(errors).toEqual([])
+  const heading = root.querySelector('main h1')
+  expect(heading).not.toBeNull()
+  return heading!.textContent ?? ''
+}
+
+describe('every page opens with full access', () => {
+  beforeAll(() => signInAs('System Administrator'))
+  it.each(PAGES.map((p) => p.label))('%s', async (label) => expect(await open(label)).not.toMatch(NO_ACCESS))
+})
+
+describe('a project manager opens only what the role allows', () => {
+  beforeAll(() => signInAs('Project Manager'))
+  const can = (perm: string) => roleNamed('Project Manager').permissions.includes(perm)
+  it.each(PAGES.map((p) => p.label))('%s', async (label) => {
+    const heading = await open(label)
+    if (canOpen(label, can)) expect(heading).not.toMatch(NO_ACCESS)
+    else expect(heading).toMatch(NO_ACCESS)
+  })
 })
