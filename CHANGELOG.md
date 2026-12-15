@@ -6,6 +6,10 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 ## Unreleased
 
+### Added
+
+- access: Enforce view permissions on pages, the menu and search (35efb6e)
+
 ### Changed
 
 - store: Index lookups by id, keep can stable and add a storage seam (#6) (9db527c)
@@ -23,6 +27,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - reports: Leave draft invoices out of sales figures and keep the Gantt view still (66269ac)
 - store: Version saved data, warn when it is not saved and sync tabs (4e191c3)
 - app: Open with blocked storage, make CSV exports safe and recover from failed page loads (225b6e0)
+- docs: Only the preparer or full access can submit a document (bcc1cd7)
 
 ### Maintenance
 
