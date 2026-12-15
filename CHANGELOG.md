@@ -8,33 +8,33 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 ### Added
 
-- access: Enforce view permissions on pages, the menu and search (35efb6e)
+- **Breaking:** Pages now follow view permissions. The menu, page tabs and search show only what your role can open. An old link to a page you cannot open shows a short note instead. Approvers still see the lists they act on. Some sample roles now see fewer pages: for example Executive- View sees projects, tasks and reports only. (35efb6e)
 
 ### Changed
 
-- store: Index lookups by id, keep can stable and add a storage seam (#6) (9db527c)
-- clock: Read today from one clock module (#8) (5dcba95)
+- Name lookups in tables and the approval badges stay fast as data grows. (#6) (9db527c)
+- Dates across the app come from one clock. Nothing changes on screen; tests can now move the date. (#8) (5dcba95)
 
 ### Fixed
 
-- changelog: Record ci and fix commits scoped to the changelog (#2) (619fbdc)
-- security: Stop role self-promotion, keep one admin and gate sample reset (9805a6f)
-- tasks: Only projects.edit can move tasks on the board (bd24d57)
-- purchasing: Stop double payment and keep orders within their requisition (75de1de)
-- billing: Let new projects bill and keep payments off draft invoices (ea02da9)
-- projects: Keep budget lines with spend and log budget and timeline edits (8b25420)
-- master-data: Block deletes that would leave records pointing at nothing (a32c7c6)
-- materials: Cap usage at what was issued and refuse repeated items (7c3def3)
-- reports: Leave draft invoices out of sales figures and keep the Gantt view still (66269ac)
-- store: Version saved data, warn when it is not saved and sync tabs (4e191c3)
-- app: Open with blocked storage, make CSV exports safe and recover from failed page loads (225b6e0)
-- docs: Only the preparer or full access can submit a document (bcc1cd7)
+- Admin: a user editor can no longer give themselves full access. Nobody can change their own role. The last active admin cannot be demoted, deactivated or deleted. Reset sample data needs full access and is logged. (9805a6f)
+- Kanban: view-only roles can no longer move tasks. (bd24d57)
+- Purchasing: a purchase order can no longer be paid twice. A payment request stays within what is left on its order. An order cannot exceed its requisition and keeps its project and vendor. Edits by someone else are logged and block that person from endorsing or approving. Money fields accept centavos and refuse negatives. (75de1de)
+- Documents: only the person who prepared a requisition, order, payment request or liquidation can submit it, or a user with full access. (bcc1cd7)
+- Billing: new projects can get their first milestone. Draft invoices no longer take payments. Invoice numbers must be unique. The person who submitted a liquidation cannot approve it. (ea02da9)
+- Projects: a budget line with spend cannot be removed. A project with linked orders, payments, liquidations or materials cannot be deleted. Budget and timeline edits now show in the audit log. (8b25420)
+- Setup: deleting a cost center, account, vendor, item or employee that is still in use is blocked. (a32c7c6)
+- Materials: usage is capped at what was issued. A request cannot be empty or list an item twice. (7c3def3)
+- Reports: draft invoices no longer count in sales figures. The Gantt chart no longer jumps back to today while you type. (66269ac)
+- Saved data now carries a version and older data is upgraded on load. Data that cannot be read is kept as a backup instead of breaking pages. You see a warning when the browser stops saving. Two open tabs no longer overwrite each other. Document numbers never repeat after a delete. (4e191c3)
+- The app opens when the browser blocks storage. CSV exports can no longer run formulas in a spreadsheet. Try again recovers a page that failed to download. Messages show on every page. (225b6e0)
+- The changelog now records ci and fix commits scoped to the changelog. (#2) (619fbdc)
 
 ### Maintenance
 
-- changelog: Record every change in a changelog and version log (#1) (73ee5d6)
-- Add lint, tests and CI on every pull request (#3) (f0db055)
-- Open every page in a smoke test (1b263ad)
+- Changelog and version log, kept by a GitHub Action and the release-scribe agent. (#1) (73ee5d6)
+- Lint, tests and CI on every pull request. (#3) (f0db055)
+- Smoke test that opens every page. (1b263ad)
 
 ## [0.2.0] - 2026-12-15
 
