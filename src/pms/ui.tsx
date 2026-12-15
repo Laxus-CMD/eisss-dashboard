@@ -325,3 +325,22 @@ export function Toast() {
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-box border border-dashed border-silver px-4 py-8 text-center text-mute">{children}</p>
 export const Note = ({ children, tone = 'soon' }: { children: ReactNode; tone?: 'soon' | 'late' | 'info' }) => <p className={cn('rounded-box px-4 py-3 text-sm', tone === 'soon' ? 'bg-soon-bg text-soon' : tone === 'late' ? 'bg-late-bg text-late' : 'bg-info-bg text-info')}>{children}</p>
+
+/**
+ * A peso amount typed as text, so "1234." and "0.05" can be typed on the way to a number.
+ * Only digits, one dot and two decimals get in, so it never holds a negative or a letter. Empty is 0.
+ */
+export function MoneyInput({ value, onChange, className, ...p }: { value: number; onChange: (n: number) => void; className?: string; id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string; disabled?: boolean }) {
+  const [text, setText] = useState(value ? String(value) : '')
+  // Follow a change made elsewhere, such as an item filling its price, without undoing a half-typed "12." here.
+  useEffect(() => { setText((t) => (Number(t || 0) === value ? t : value ? String(value) : '')) }, [value])
+  return (
+    <input {...p} inputMode="decimal" value={text} className={cn('input num', className)}
+      onChange={(e) => {
+        const t = e.target.value.replace(/,/g, '').trim()
+        if (!/^\d*(\.\d{0,2})?$/.test(t)) return
+        setText(t)
+        onChange(t === '' || t === '.' ? 0 : Number(t))
+      }} />
+  )
+}
