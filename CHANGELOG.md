@@ -6,7 +6,9 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 
 ## Unreleased
 
-Nothing yet.
+### Maintenance
+
+- Open every page with full access in the smoke test (#10) (b15b6d6)
 
 ## [0.3.0] - 2026-12-15
 
