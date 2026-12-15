@@ -1,0 +1,22 @@
+# Squash merging makes the PR title the commit on main, so the title must follow the convention the changelog reads.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The title goes through an environment variable, never into the script, so it cannot inject shell.
+      - env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-commit.mjs --env PR_TITLE

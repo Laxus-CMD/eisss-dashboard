@@ -1,13 +1,16 @@
 {
   "name": "eisss-dashboard",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "check:tokens": "node scripts/check-tokens.mjs"
+    "check:tokens": "node scripts/check-tokens.mjs",
+    "changelog": "node scripts/changelog.mjs",
+    "release:check": "node scripts/release.mjs --dry-run",
+    "prepare": "git config core.hooksPath scripts/hooks || true"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
@@ -24,5 +27,8 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^5.6.3",
     "vite": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
