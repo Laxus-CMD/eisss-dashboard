@@ -1,6 +1,6 @@
 import { ChevronDown, Menu, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { cn } from '../lib'
+import { cn, storage } from '../lib'
 import { href, NAV, nameOf, usePage, type NavEntry, type NavSection } from '../nav'
 import { useSession } from '../pms/store'
 import { useWaitingForMe } from '../pms/waiting'
@@ -63,9 +63,9 @@ function Group({ entry, page, badges }: { entry: NavEntry; page: string; badges:
 const FOLD_KEY = 'eisss.nav.open'
 function Section({ s, page, badges }: { s: NavSection; page: string; badges: Record<string, number> }) {
   const inside = s.entries.some((e) => e.label === page || e.items?.includes(page) || e.views?.includes(page))
-  const [open, setOpen] = useState(() => !s.collapsible || inside || localStorage.getItem(`${FOLD_KEY}.${s.title}`) === '1')
+  const [open, setOpen] = useState(() => !s.collapsible || inside || storage.get(`${FOLD_KEY}.${s.title}`) === '1')
   useEffect(() => { if (inside) setOpen(true) }, [inside])
-  const toggle = () => { setOpen(!open); try { localStorage.setItem(`${FOLD_KEY}.${s.title}`, open ? '0' : '1') } catch { /* private mode */ } }
+  const toggle = () => { setOpen(!open); storage.set(`${FOLD_KEY}.${s.title}`, open ? '0' : '1') }
   const entries = s.entries.map((e) => {
     if (e.items) return <Group key={e.label} entry={e} page={page} badges={badges} />
     const on = e.label === page || !!e.views?.includes(page)

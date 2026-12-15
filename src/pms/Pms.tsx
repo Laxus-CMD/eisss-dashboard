@@ -9,7 +9,6 @@ import Projects from './pages/Projects'
 import { ProjectComparison, SalesReports, VarianceReports } from './pages/Reports'
 import { MASTER_PAGES, MasterData } from './pages/Setup'
 import { Gantt, Kanban, MyTasks, ProjectTasks } from './pages/Work'
-import { Toast } from './ui'
 
 const PAGES: Record<string, () => ReactElement> = {
   'My Tasks': () => <MyTasks />,
@@ -44,9 +43,6 @@ export const hasPage = (page: string) => page in PAGES
 export default function Pms({ page }: { page: string }) {
   const render = PAGES[page]
   return (
-    <>
-      {render ? render() : <p className="py-16 text-center text-mute">This page is not part of the report.</p>}
-      <Toast />
-    </>
+    render ? render() : <p className="py-16 text-center text-mute">This page is not part of the report.</p>
   )
 }

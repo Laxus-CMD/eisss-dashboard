@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import CommandMenu from './components/CommandMenu'
+import Toast from './components/Toast'
 import Dashboard from './components/Dashboard'
 import Sidebar from './components/Sidebar'
 import { nameOf, usePage } from './nav'
@@ -8,6 +9,9 @@ import { nameOf, usePage } from './nav'
 const Territories = lazy(() => import('./components/territories/Territories'))
 // The PMS tabs share one bundle with the chart library.
 const Pms = lazy(() => import('./pms/Pms'))
+
+/** The browser could not download a page's code, for example because a new version replaced it. */
+const isChunkError = (e: Error | null) => !!e && /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(`${e.name} ${e.message}`)
 
 /** A page that fails to draw says so and offers a way out, instead of leaving a blank screen. */
 class PageError extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -20,7 +24,7 @@ class PageError extends Component<{ children: ReactNode }, { error: Error | null
         <h1 className="text-xl font-semibold">This page could not open</h1>
         <p className="mt-2 text-mute">Your other work is safe. Try again, or go back to the dashboard.</p>
         <div className="mt-6 flex justify-center gap-2">
-          <button type="button" className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
+          <button type="button" className="btn" onClick={() => (isChunkError(this.state.error) ? window.location.reload() : this.setState({ error: null }))}>Try again</button>
           <a className="btn-main" href="#/">Dashboard</a>
         </div>
       </div>
@@ -49,6 +53,7 @@ export default function App() {
         </PageError>
       </main>
       <CommandMenu />
+      <Toast />
     </div>
   )
 }
