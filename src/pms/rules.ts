@@ -236,13 +236,15 @@ export function validateStep(step: number, d: Draft, db: Db): Errors {
     if (d.leadTime && !d.leadUnit) e.leadUnit = 'Pick a unit for the lead time.'
   }
   if (step === 3) {
+    const put = (k: string, msg: string) => { if (!e[k]) e[k] = msg }
     d.phases.forEach((p, i) => {
-      if (!p.plannedStart || !p.plannedEnd) e[`phase.${i}.plannedStart`] = 'Planned start and end are required.'
-      if (d.kickoff && p.plannedStart && p.plannedStart < d.kickoff) e[`phase.${i}.plannedStart`] = 'Planned start date cannot precede project kickoff date.'
-      if (p.plannedStart && p.plannedEnd && p.plannedEnd < p.plannedStart) e[`phase.${i}.plannedEnd`] = 'Planned end date must be on or after planned start date.'
-      if (p.actualStart && p.actualEnd && p.actualEnd < p.actualStart) e[`phase.${i}.actualEnd`] = 'Actual end date must be on or after actual start date.'
-      if (p.actualEnd && !p.actualStart) e[`phase.${i}.actualStart`] = 'Set the actual start before the actual end.'
-      if (p.actualStart > TODAY || p.actualEnd > TODAY) e[`phase.${i}.actualStart`] = 'Actual dates cannot be in the future.'
+      if (!p.plannedStart || !p.plannedEnd) put(`phase.${i}.plannedStart`, 'Planned start and end are required.')
+      if (d.kickoff && p.plannedStart && p.plannedStart < d.kickoff) put(`phase.${i}.plannedStart`, 'Planned start date cannot precede project kickoff date.')
+      if (p.plannedStart && p.plannedEnd && p.plannedEnd < p.plannedStart) put(`phase.${i}.plannedEnd`, 'Planned end date must be on or after planned start date.')
+      if (p.actualStart && p.actualEnd && p.actualEnd < p.actualStart) put(`phase.${i}.actualEnd`, 'Actual end date must be on or after actual start date.')
+      if (p.actualEnd && !p.actualStart) put(`phase.${i}.actualStart`, 'Set the actual start before the actual end.')
+      if (p.actualStart > TODAY) put(`phase.${i}.actualStart`, 'Actual dates cannot be in the future.')
+      if (p.actualEnd > TODAY) put(`phase.${i}.actualEnd`, 'Actual dates cannot be in the future.')
     })
     if (d.phases.length && !d.kickoff) e.kickoff = 'Project kickoff date is required when phases are set.'
     req('status', 'Project status')
@@ -256,6 +258,7 @@ export function validateStep(step: number, d: Draft, db: Db): Errors {
   if (step === 4) {
     if (!d.budgets.length) e.budgets = 'Add at least one budget line item before saving.'
     if (d.budgets.some((b) => !(b.amount >= 0))) e.budgets = 'Amount cannot be negative.'
+    if (d.id && budgetLinesRemovedInUse(db, d.id, d.budgets).length) e.budgets = 'A budget line with cost entries cannot be removed. Cancel or move its entries first.'
   }
   return e
 }
@@ -268,11 +271,21 @@ export const STEP_FIELDS: string[][] = [
   ['budgets'],
 ]
 
-/** Children that block deleting a project (blueprint 16.1). */
+/** Budget lines of a saved project that hold cost entries but are no longer in the draft. */
+export function budgetLinesRemovedInUse(db: Db, projectId: string, budgets: { id: string }[]) {
+  const kept = new Set(budgets.map((b) => b.id))
+  return [...new Set(db.entries.filter((e) => e.projectId === projectId && !kept.has(e.budgetId)).map((e) => e.budgetId))]
+}
+
+/** Children that block deleting a project (blueprint 16.1). Every record that points at the project counts. */
 export function projectChildren(db: Db, id: string) {
   return {
     'cost entries': db.entries.filter((e) => e.projectId === id).length,
     'purchase requests': db.prs.filter((e) => e.projectId === id).length,
+    'purchase orders': db.pos.filter((e) => e.projectId === id).length,
+    'payment requests': db.rfps.filter((e) => e.projectId === id).length,
+    liquidations: db.liqs.filter((e) => e.projectId === id).length,
+    'material requests': db.materials.filter((e) => e.projectId === id).length,
     milestones: db.milestones.filter((e) => e.projectId === id).length,
     tasks: db.tasks.filter((e) => e.projectId === id).length,
   }
