@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import { sampleData, type Invoice, type Liquidation, type Phase } from './model'
+import { budgetHealth, canMove, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, timelineSummary, validateStep, type Draft } from './rules'
+
+describe('timeline math', () => {
+  it('counts both ends of a span', () => {
+    expect(durationDays('2026-01-01', '2026-01-01')).toBe(1)
+    expect(durationDays('2026-01-01', '2026-01-31')).toBe(31)
+  })
+  it('gives null for a missing date or a backwards span', () => {
+    expect(durationDays('', '2026-01-01')).toBeNull()
+    expect(durationDays('2026-02-01', '2026-01-01')).toBeNull()
+  })
+  it('summarizes phases from actual dates only', () => {
+    const ph = (actualStart: string, actualEnd: string): Phase => ({ phaseId: 'ph1', plannedStart: '2026-01-01', plannedEnd: '2026-02-01', actualStart, actualEnd })
+    expect(timelineSummary([ph('2026-01-02', '2026-01-20'), ph('2026-01-21', ''), ph('', '')])).toEqual({ total: 3, done: 1, started: 2, percent: 33 })
+  })
+  it('flags a phase that started before the previous planned end', () => {
+    const a: Phase = { phaseId: 'ph1', plannedStart: '2026-01-01', plannedEnd: '2026-02-01', actualStart: '', actualEnd: '' }
+    const b: Phase = { ...a, phaseId: 'ph2', actualStart: '2026-01-15' }
+    expect(overlaps([a, b], 1)).toBe(true)
+    expect(overlaps([a, { ...b, actualStart: '2026-02-02' }], 1)).toBe(false)
+  })
+})
+
+describe('budget health', () => {
+  const t = { overThreshold: -0.05, underThreshold: 0.1 }
+  it('is over budget only past the threshold', () => {
+    expect(budgetHealth(100, 105, t)).toBe('On Track')
+    expect(budgetHealth(100, 106, t)).toBe('Over Budget')
+  })
+  it('is under budget with more than the threshold left', () => {
+    expect(budgetHealth(100, 90, t)).toBe('On Track')
+    expect(budgetHealth(100, 89, t)).toBe('Under Budget')
+  })
+  it('treats any spend on a zero budget as over', () => {
+    expect(budgetHealth(0, 0, t)).toBe('On Track')
+    expect(budgetHealth(0, 1, t)).toBe('Over Budget')
+  })
+})
+
+describe('invoice status', () => {
+  const inv = (over: Partial<Invoice>): Invoice => ({ id: 'i', number: 'INV-1', issued: '2026-01-01', amount: 1000, due: '2026-02-01', stored: '', payments: [], ...over })
+  const pay = (amount: number) => ({ id: `p${amount}`, reference: 'r', amount, date: '2026-01-05', method: 'Cash' as const, notes: '' })
+  it('follows payments once sent', () => {
+    expect(invoiceStatus(inv({ stored: 'Sent' }))).toBe('Sent')
+    expect(invoiceStatus(inv({}))).toBe('Unpaid')
+    expect(invoiceStatus(inv({ payments: [pay(400)] }))).toBe('Partially Paid')
+    expect(invoiceStatus(inv({ payments: [pay(400), pay(600)] }))).toBe('Paid')
+  })
+  it('keeps Draft and Cancelled whatever was paid', () => {
+    expect(invoiceStatus(inv({ stored: 'Cancelled', payments: [pay(1000)] }))).toBe('Cancelled')
+  })
+})
+
+describe('payment request money', () => {
+  it('takes VAT out of the gross and withholding from the net', () => {
+    expect(rfpFigures({ invoiceAmount: 112_000, ewtRate: 0.02, otherCharges: 0 })).toEqual({ net: 100_000, vat: 12_000, ewt: 2_000, payable: 110_000 })
+  })
+  it('generates a balanced journal', () => {
+    for (const [invoiceAmount, ewtRate, otherCharges] of [[112_000, 0.02, 0], [9_999.99, 0.01, 150.5], [1, 0.15, 0], [123_456.78, 0.05, 1_000]]) {
+      const lines = journal({ invoiceAmount, ewtRate, otherCharges } as never)
+      const debit = lines.reduce((s, l) => s + l.debit, 0)
+      const credit = lines.reduce((s, l) => s + l.credit, 0)
+      expect(credit).toBeCloseTo(debit, 2)
+    }
+  })
+})
+
+describe('liquidation totals', () => {
+  it('splits VAT and withholding per line and shows the balance or the reimbursement', () => {
+    const line = (gross: number, vatable: boolean, ewtRate: number) => ({ id: 'l', date: '', payee: '', tin: '', receipt: '', vatable, gross, ewtRate, particulars: '', costCenterId: '', accountId: '' })
+    const l = { advance: 10_000, lines: [line(1_120, true, 0.01), line(500, false, 0)] } as Liquidation
+    expect(liquidationTotals(l)).toEqual({ gross: 1_620, inputTax: 120, ewt: 10, balance: 8_380, reimburse: 0 })
+    expect(liquidationTotals({ ...l, advance: 1_000 }).reimburse).toBe(620)
+  })
+})
+
+describe('segregation of duties', () => {
+  const doc = (status: 'Pending Endorsement' | 'Pending Approval', history: { action: string; by: string }[]) => ({ status, history })
+  const all = () => true
+  const created = [{ action: 'Created', by: 'ann' }, { action: 'Submitted', by: 'ann' }]
+  it('reads who prepared, submitted and endorsed', () => {
+    expect(signers([...created, { action: 'Endorsed', by: 'ben' }])).toEqual({ preparer: 'ann', submitter: 'ann', endorser: 'ben' })
+  })
+  it('stops the preparer from endorsing', () => {
+    expect(canMove('pr', 'endorse', doc('Pending Endorsement', created), 'ann', all, true).ok).toBe(false)
+    expect(canMove('pr', 'endorse', doc('Pending Endorsement', created), 'ben', all, true).ok).toBe(true)
+  })
+  it('stops the endorser and the preparer from approving', () => {
+    const endorsed = doc('Pending Approval', [...created, { action: 'Endorsed', by: 'ben' }])
+    expect(canMove('po', 'approve', endorsed, 'ben', all, true).ok).toBe(false)
+    expect(canMove('po', 'approve', endorsed, 'ann', all, true).ok).toBe(false)
+    expect(canMove('po', 'approve', endorsed, 'cat', all, true).ok).toBe(true)
+  })
+  it('allows it all when the setting is off, but still needs the permission and the right status', () => {
+    expect(canMove('rfp', 'verify', doc('Pending Endorsement', created), 'ann', all, false).ok).toBe(true)
+    expect(canMove('rfp', 'verify', doc('Pending Endorsement', created), 'ben', () => false, false).ok).toBe(false)
+    expect(canMove('rfp', 'approve', doc('Pending Endorsement', created), 'ben', all, false).ok).toBe(false)
+  })
+})
+
+describe('work order numbers', () => {
+  it('builds the number from the class and the month and year of the WO date', () => {
+    const db = sampleData()
+    db.seq = {}
+    expect(nextWoNumber(db, 'Project', '2026-09-15')).toEqual({ key: 'WOP-0926', number: 'WOP-0926-001' })
+    db.seq['WOS-0126'] = 7
+    expect(nextWoNumber(db, 'Services', '2026-01-02').number).toBe('WOS-0126-008')
+  })
+})
+
+describe('project wizard validation', () => {
+  const db = sampleData()
+  const base = { woDate: '2026-09-01', name: 'Pump overhaul', description: 'x', classification: 'Project', phases: [], budgets: [] } as unknown as Draft
+  it('refuses a future work order date', () => {
+    expect(validateStep(0, { ...base, woDate: '2099-01-01' }, db).woDate).toMatch(/future/)
+    expect(validateStep(0, base, db)).toEqual({})
+  })
+  it('needs a budget line before saving', () => {
+    expect(validateStep(4, base, db).budgets).toBeDefined()
+  })
+})

@@ -131,7 +131,7 @@ export default function Sidebar() {
           <button type="button" aria-label="Open menu" onClick={() => drawer.current?.showModal()} className="grid size-11 place-items-center rounded-box border border-line bg-card"><Menu size={18} /></button>
         </span>
       </div>
-      {/* A click on the dialog itself is a click on the backdrop. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape */}
       <dialog ref={drawer} aria-label="Menu" className="drawer lg:hidden" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between py-2 pl-4 pr-2">

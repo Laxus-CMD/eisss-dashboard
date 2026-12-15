@@ -182,7 +182,7 @@ function ImportSheet({ m, onClose }: { m: Master; onClose: () => void }) {
   const fields = m.fields
   const template = () => downloadCsv(`${m.table}-template.csv`, fields.map((f) => f.key), [fields.map((f) => (f.type === 'check' ? 'yes' : ''))])
   const parse = async (f: File) => {
-    const raw = (await f.text()).replace(/^﻿/, '')
+    const raw = (await f.text()).replace(/^\uFEFF/, '')
     const lines = raw.split(/\r?\n/).filter((l) => l.trim())
     const split = (l: string) => { const out: string[] = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = '' } else cur += ch } out.push(cur); return out.map((s) => s.trim()) }
     const head = split(lines[0] ?? '')

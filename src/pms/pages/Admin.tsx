@@ -5,7 +5,7 @@ import { useTheme, type ThemeChoice } from '../../theme'
 import { PERMISSIONS, type Role, type User } from '../model'
 import { budgetHealth } from '../rules'
 import { commit, nameOf, resetSample, switchUser, toast, uid, useSession } from '../store'
-import { Ask, Chip, day, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col } from '../ui'
+import { Ask, Chip, day, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Toolbar, type Col } from '../ui'
 import { IconBtn } from './Projects'
 import Picker from '../../components/Picker'
 
