@@ -33,7 +33,7 @@ export function TaskHead() {
  * Tasks with their subtasks underneath, every parent open to start. An overdue subtask shows on its parent's row, so
  * closing the parent never hides it. On a phone the name, due date and status stay; the rest is in the row menu.
  */
-export function TaskRows({ nodes, act }: { nodes: Node[]; act: RowAct }) {
+export function TaskRows({ nodes, act, mark = '' }: { nodes: Node[]; act: RowAct; mark?: string }) {
   const { can } = useSession()
   const editable = can('projects.edit')
   const [shut, setShut] = useState<Set<string>>(new Set())
@@ -46,14 +46,14 @@ export function TaskRows({ nodes, act }: { nodes: Node[]; act: RowAct }) {
         const late = subs.filter((s) => isOverdue(s)).length
         return (
           <Fragment key={task.id}>
-            <Row t={task} act={act} editable={editable}
+            <Row t={task} act={act} editable={editable} mark={mark}
               lead={subs.length ? (
                 <button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} subtasks of ${task.name}`} onClick={() => toggle(task.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-mute hover:bg-side hover:text-ink">
                   {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </button>
               ) : <span className="size-7 shrink-0 max-sm:hidden" />}
               note={subs.length ? <><span className={cn('num', c.done === c.total && 'text-good')}>{c.done} of {c.total} done</span>{late > 0 && <span className="font-medium text-late"> · {late} subtask{late === 1 ? '' : 's'} overdue</span>}</> : undefined} />
-            {open && subs.map((s) => <Row key={s.id} t={s} act={act} editable={editable} sub />)}
+            {open && subs.map((s) => <Row key={s.id} t={s} act={act} editable={editable} mark={mark} sub />)}
           </Fragment>
         )
       })}
@@ -61,7 +61,15 @@ export function TaskRows({ nodes, act }: { nodes: Node[]; act: RowAct }) {
   )
 }
 
-function Row({ t, act, editable, sub, lead, note }: { t: Task; act: RowAct; editable: boolean; sub?: boolean; lead?: ReactNode; note?: ReactNode }) {
+/** The text with the searched part marked, so a found task stands out in its group. */
+function Marked({ text, mark }: { text: string; mark: string }) {
+  const q = mark.trim().toLowerCase()
+  const i = q ? text.toLowerCase().indexOf(q) : -1
+  if (i < 0) return <>{text}</>
+  return <>{text.slice(0, i)}<mark className="rounded-mark bg-soon-bg text-ink">{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>
+}
+
+function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: RowAct; editable: boolean; sub?: boolean; lead?: ReactNode; note?: ReactNode; mark?: string }) {
   const { db } = useSession()
   const done = t.status === 'Completed'
   const time = taskTiming(t)
@@ -82,13 +90,13 @@ function Row({ t, act, editable, sub, lead, note }: { t: Task; act: RowAct; edit
             </button>
           )}
           <div className="min-w-0 pt-1">
-            <p className={cn('break-words', sub ? 'text-sm' : 'font-medium', done && 'text-mute')}>{t.name}</p>
+            <p className={cn('break-words', sub ? 'text-sm' : 'font-medium', done && 'text-mute')}><Marked text={t.name} mark={mark} /></p>
             {(note || t.description) && <p className="text-xs text-mute">{note}{note && t.description && ' · '}{t.description}</p>}
-            <p className="text-xs text-mute lg:hidden">{nameOf.emp(db, t.assigneeId)}</p>
+            <p className="text-xs text-mute lg:hidden"><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></p>
           </div>
         </div>
       </td>
-      <td className={cn('td !py-2 max-lg:hidden', sub && 'text-sm')}>{nameOf.emp(db, t.assigneeId)}</td>
+      <td className={cn('td !py-2 max-lg:hidden', sub && 'text-sm')}><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></td>
       <td className="td whitespace-nowrap !py-2 max-sm:!px-2">
         <span className={cn('num block', sub && 'text-sm')}>{day(t.due)}</span>
         <span className={cn('block text-xs', time.tone === 'late' ? 'font-medium text-late' : time.tone === 'soon' ? 'font-medium text-soon' : 'text-mute')}>{done && t.completedOn ? `Done ${day(t.completedOn)}` : time.label}</span>

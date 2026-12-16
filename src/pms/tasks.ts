@@ -129,3 +129,34 @@ const RANK: ScheduleHealth[] = ['Overdue', 'At risk', 'On track', 'No due dates'
 export function byUrgency(a: { name: string; health: ScheduleHealth; due: string }, b: { name: string; health: ScheduleHealth; due: string }) {
   return RANK.indexOf(a.health) - RANK.indexOf(b.health) || (a.due || '9999').localeCompare(b.due || '9999') || a.name.localeCompare(b.name)
 }
+
+/** Quick views over open work. Next 7 days is work due from today through a week out. */
+export const VIEWS = [
+  { id: 'all', label: 'All open' },
+  { id: 'mine', label: 'Mine' },
+  { id: 'overdue', label: 'Overdue' },
+  { id: 'week', label: 'Next 7 days' },
+] as const
+export type View = (typeof VIEWS)[number]['id']
+
+export function inView(t: Task, view: View, me: string, now = today()) {
+  if (!isOpen(t)) return false
+  if (view === 'mine') return !!me && t.assigneeId === me
+  if (view === 'overdue') return isOverdue(t, now)
+  if (view === 'week') return !!t.due && t.due >= now && daysBetween(now, t.due) <= 7
+  return true
+}
+
+/** A task matches a search by its name, its description or the person it is assigned to. */
+export function matchTask(t: Pick<Task, 'name' | 'description'>, query: string, assignee = '') {
+  const q = query.trim().toLowerCase()
+  return !q || `${t.name} ${t.description} ${assignee}`.toLowerCase().includes(q)
+}
+
+/**
+ * Keeps the parts of a list that pass a test. A parent that passes keeps all its subtasks; a parent that does not stays
+ * only to hold the subtasks that do.
+ */
+export function keepMatching<N extends { task: Task; subs: Task[] }>(nodes: N[], test: (t: Task) => boolean): N[] {
+  return nodes.flatMap((n) => test(n.task) ? [n] : n.subs.some(test) ? [{ ...n, subs: n.subs.filter(test) }] : [])
+}

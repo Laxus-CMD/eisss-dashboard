@@ -1,5 +1,5 @@
-// The Tasks list on the Tasks demo: one list grouped by project, most urgent first, the first group open,
-// search narrows and opens a project in place, and work is added from the toolbar or a project's own header.
+// The Tasks list on the Tasks demo: one list grouped by project, most urgent first, the first group open. One box finds
+// a task, a person or a project; views narrow to overdue or upcoming work; work is added from the toolbar or a header.
 import '../../test/dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -18,14 +18,12 @@ const isOpen = (name: string) => header(name)?.querySelector('th button[aria-exp
 const rows = (name: string) => [...(header(name)?.querySelectorAll('tr') ?? [])].slice(1).map((r) => r.textContent ?? '')
 const click = (el: Element | null | undefined) => act(async () => { expect(el).toBeTruthy(); (el as HTMLElement).click() })
 const button = (label: string, within: ParentNode = root) => [...within.querySelectorAll('button')].find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label) ?? null
-const health = (name: string) => [...root.querySelectorAll('[aria-label="Filter by project health"] button')].find((b) => b.textContent?.endsWith(name)) ?? null
 const wait = async (ok: () => boolean) => { for (let i = 0; i < 100 && !ok(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 30)) }) }
 const type = (el: HTMLInputElement | null, value: string) => act(async () => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
   el!.dispatchEvent(new Event('input', { bubbles: true }))
 })
-const box = () => $<HTMLInputElement>('input[aria-label="Search projects"]')
-const press = (key: string) => act(async () => box()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })))
+const box = () => $<HTMLInputElement>('input[aria-label="Find a task, person or project"]')
 const fillForm = async (name: string) => {
   await type($<HTMLInputElement>('dialog[open] input:not([type=date])'), name)
   const pickers = [...root.querySelectorAll<HTMLElement>('dialog[open] button[role=combobox]')]
@@ -64,29 +62,46 @@ it('shows subtasks under their parent and counts them as they are done', async (
   expect(rows('Bag Filter Controls').some((r) => r.includes('3 of 3 done'))).toBe(true)
 })
 
-it('narrows by search and opens the picked project in place; clearing restores the portfolio', async () => {
-  await type(box(), 'grid')
+it('finds a task by name, opening its group with only the match, marked', async () => {
+  await type(box(), 'method')
   expect(groups()).toHaveLength(1)
-  await press('Enter')
   expect(isOpen('Grid Tie Study')).toBe(true)
+  expect(rows('Grid Tie Study')).toHaveLength(1)
   expect(rows('Grid Tie Study')[0]).toMatch(/Prepare method statement.*Sep 14, 2026.*Overdue/)
-  await click(button('Clear search'))
-  expect(groups()).toHaveLength(2)
-  expect(isOpen('Grid Tie Study')).toBe(true)
+  expect(header('Grid Tie Study')!.querySelector('mark')?.textContent).toBe('method')
+  expect($('h1')!.parentElement!.textContent).toContain('1 match in 1 project')
 })
 
-it('filters by health from the line above the list', async () => {
-  await click(health('Overdue'))
-  expect(groups()).toHaveLength(0)
-  await click(health('At risk'))
-  expect(health('At risk')!.getAttribute('aria-pressed')).toBe('true')
+it('finds work by the person it is assigned to', async () => {
+  await type(box(), 'jerome')
+  expect(rows('Bag Filter Controls')[0]).toContain('Mobilize crew')
+  // Every row left is Jerome's, in whichever project it sits.
+  for (const g of groups()) for (const r of [...g.querySelectorAll('tr')].slice(1)) expect(r.textContent).toContain('Jerome')
+})
+
+it('clearing the search restores the portfolio with the first group open', async () => {
+  await click(button('Clear search'))
   expect(groups()).toHaveLength(2)
-  await click(health('At risk'))
+  expect(isOpen('Bag Filter Controls')).toBe(true)
+  expect(isOpen('Grid Tie Study')).toBe(false)
+})
+
+it('narrows to overdue work with one click, opening every group that has some', async () => {
+  const overdue = [...root.querySelectorAll('[aria-label="Views"] button')].find((b) => b.textContent?.startsWith('Overdue'))!
+  await click(overdue)
+  expect(overdue.getAttribute('aria-pressed')).toBe('true')
+  expect(groups()).toHaveLength(1)
+  expect(isOpen('Grid Tie Study')).toBe(true)
+  expect(rows('Grid Tie Study').every((r) => r.includes('Overdue'))).toBe(true)
+  await click([...root.querySelectorAll('[aria-label="Views"] button')].find((b) => b.textContent?.startsWith('All open')))
+  await click(button('Expand all'))
+  expect(isOpen('Grid Tie Study') && isOpen('Bag Filter Controls')).toBe(true)
+  await click(button('Collapse all'))
+  expect(isOpen('Bag Filter Controls')).toBe(false)
 })
 
 it('finds the empty project by prefix and adds its first task there', async () => {
   await type(box(), 'eia')
-  await press('Enter')
   expect(header('Internal ERP Rollout')?.textContent).toContain('No tasks')
   await click(button('Add first task'))
   expect(root.querySelector('dialog[open] button[role=combobox]')!.textContent).toContain('Internal ERP Rollout')
