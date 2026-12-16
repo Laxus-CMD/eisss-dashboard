@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderOpen, Folder, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib'
 import type { Project, Task } from '../../model'
 import { nameOf, useSession } from '../../store'
@@ -51,7 +51,15 @@ export function ProjectTasks() {
     const keep = rows.length > 0 || (projectHit && view === 'all')
     return keep ? [{ ...g, rows }] : []
   })
-  const expanded = touched ?? new Set(narrowed ? shown.map((g) => g.p.id) : shown.slice(0, 1).map((g) => g.p.id))
+  // Dividers by project ID prefix, in the legend's order. Inside each, the most urgent project comes first.
+  const sections = [...PREFIXES, { prefix: '', meaning: 'Other' }]
+    .map((x) => ({ ...x, list: shown.filter((g) => (x.prefix ? g.p.woNumber.startsWith(`${x.prefix}-`) : !PREFIXES.some((y) => g.p.woNumber.startsWith(`${y.prefix}-`)))) }))
+    .filter((x) => x.list.length)
+  // The group that opens by itself stays the same while its work changes, so editing a date never shuts it. It moves
+  // on only when that project leaves the list.
+  const first = useRef('')
+  if (!narrowed && !shown.some((g) => g.p.id === first.current)) first.current = shown[0]?.p.id ?? ''
+  const expanded = touched ?? new Set(narrowed ? shown.map((g) => g.p.id) : first.current ? [first.current] : [])
   const toggle = (id: string) => { const n = new Set(expanded); if (n.has(id)) n.delete(id); else n.add(id); setTouched(n) }
   const allOpen = shown.length > 0 && shown.every((g) => expanded.has(g.p.id))
   const act: RowAct = { edit: (t) => setForm({ task: t, projectId: t.projectId }), addSub: (t) => setForm({ parent: t, projectId: t.projectId }), remove: setDel }
@@ -74,25 +82,32 @@ export function ProjectTasks() {
             )
           })}
         </div>
-        <span className="ml-auto"><NewButton onClick={() => setForm({ projectId: '' })} disabled={!editable} why="Needs the projects.edit permission">New task</NewButton></span>
-      </Toolbar>
-      <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-mute">
-        <span className="mr-2">Project ID</span>
-        {PREFIXES.map((x, i) => <span key={x.prefix}>{i > 0 && <span aria-hidden className="mr-2">·</span>}<span className="num font-semibold">{x.prefix}</span> {x.meaning}</span>)}
-        {shown.length > 1 && (
-          <button type="button" onClick={() => setTouched(allOpen ? new Set() : new Set(shown.map((g) => g.p.id)))} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-full px-2 hover:bg-side hover:text-ink">
+        <span className="ml-auto flex items-center gap-2">
+          {shown.length > 1 && (
+            <button type="button" onClick={() => setTouched(allOpen ? new Set() : new Set(shown.map((g) => g.p.id)))} className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm text-mute hover:bg-side hover:text-ink">
             {allOpen ? <ChevronsDownUp size={13} aria-hidden /> : <ChevronsUpDown size={13} aria-hidden />}{allOpen ? 'Collapse all' : 'Expand all'}
           </button>
-        )}
-      </div>
+          )}
+          <NewButton onClick={() => setForm({ projectId: '' })} disabled={!editable} why="Needs the projects.edit permission">New task</NewButton>
+        </span>
+      </Toolbar>
       <div className="surface overflow-x-auto !p-0">
         <table className="w-full border-collapse">
           <caption className="sr-only">Open tasks by project</caption>
           <TaskHead />
-          {shown.map((g) => {
+          {sections.flatMap(({ prefix, meaning, list }) => [
+            // A divider for each project ID prefix, with what it stands for.
+            <tbody key={`div-${prefix}`}>
+              <tr className="border-t border-line bg-side">
+                <th scope="rowgroup" colSpan={COLS} className="px-3 py-1 text-left text-xs font-medium text-mute">
+                  <span className="num font-semibold text-ink">{prefix}</span> · {meaning} <span className="num ml-2">{list.length} project{s(list.length)}</span>
+                </th>
+              </tr>
+            </tbody>,
+            ...list.map((g) => {
             const open = expanded.has(g.p.id)
             return (
-              <tbody key={g.p.id} className="border-t border-line first-of-type:border-0">
+              <tbody key={g.p.id} className="border-t border-line">
                 <Header g={g} open={open} toggle={() => toggle(g.p.id)} add={editable ? () => setForm({ projectId: g.p.id }) : undefined} />
                 {open && (g.rows.length ? <TaskRows nodes={g.rows} act={act} mark={q} unfold={narrowed} /> : (
                   <tr><td colSpan={COLS} className="px-6 py-4 text-sm text-mute">
@@ -102,7 +117,7 @@ export function ProjectTasks() {
                 ))}
               </tbody>
             )
-          })}
+          })])}
           {shown.length === 0 && <tbody><tr><td colSpan={COLS} className="px-3 py-12 text-center text-mute">{q ? `Nothing matches "${q}".` : view === 'mine' ? 'Nothing open is assigned to you.' : view === 'overdue' ? 'Nothing is overdue.' : view === 'week' ? 'Nothing is due in the next 7 days.' : 'No open work. Every task is done.'}</td></tr></tbody>}
         </table>
       </div>

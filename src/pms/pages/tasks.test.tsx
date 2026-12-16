@@ -12,7 +12,8 @@ const root = document.createElement('div')
 document.body.append(root)
 const app = createRoot(root)
 const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)
-const groups = () => [...root.querySelectorAll('tbody')].filter((b) => b.querySelector('th[scope=rowgroup]'))
+const groups = () => [...root.querySelectorAll('tbody')].filter((b) => b.querySelector('th[scope=rowgroup] button[aria-expanded]'))
+const dividers = () => [...root.querySelectorAll('tbody')].filter((b) => b.querySelector('th[scope=rowgroup]') && !b.querySelector('button')).map((b) => b.textContent)
 const header = (name: string) => groups().find((g) => g.querySelector('th')?.textContent?.includes(name)) ?? null
 const isOpen = (name: string) => header(name)?.querySelector('th button[aria-expanded]')?.getAttribute('aria-expanded') === 'true'
 const rows = (name: string) => [...(header(name)?.querySelectorAll('tr') ?? [])].slice(1).map((r) => r.textContent ?? '')
@@ -52,7 +53,8 @@ it('groups open work by project, most urgent first, with only the first group op
   expect(isOpen('Grid Tie Study')).toBe(false)
   expect(rows('Grid Tie Study')).toEqual([])
   expect(rows('Bag Filter Controls')[0]).toMatch(/Submit safety plan.*Sep 24, 2026.*Due tomorrow/)
-  expect(root.textContent).toMatch(/Project ID.*WOP Project.*WOS Services.*WOT Trading.*EIA Internal/)
+  // Both demo projects are WOS work orders, so one divider says what WOS means.
+  expect(dividers()).toEqual([expect.stringMatching(/WOS · Services.*2 projects/)])
   expect(root.textContent).not.toContain('Internal ERP Rollout')
 })
 
@@ -108,6 +110,7 @@ it('narrows to overdue work with one click, opening every group that has some', 
 it('finds the empty project by prefix and adds its first task there', async () => {
   await type(box(), 'eia')
   expect(header('Internal ERP Rollout')?.textContent).toContain('No tasks')
+  expect(dividers()).toEqual([expect.stringMatching(/EIA · Internal.*1 project/)])
   await click(button('Add first task'))
   expect(root.querySelector('dialog[open] button[role=combobox]')!.textContent).toContain('Internal ERP Rollout')
   await fillForm('Map current processes')
@@ -125,4 +128,27 @@ it('adds work from a project header with that project chosen, or from New task w
   await click(button('Save task'))
   expect(root.querySelector('dialog[open]')?.textContent).toContain('Pick a project.')
   await click(button('Cancel'))
+})
+
+it('changes a due date in place: Enter saves, Escape puts it back', async () => {
+  const due = () => [...root.querySelectorAll<HTMLButtonElement>('button[aria-label^="Change due date of Submit safety plan"]')][0]
+  await click(due())
+  const input = () => $<HTMLInputElement>('input[aria-label="Due date of Submit safety plan"]')
+  await type(input(), '2026-10-20')
+  await act(async () => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  expect(getDb().tasks.find((t) => t.name === 'Submit safety plan' && t.projectId === getDb().projects.find((p) => p.name === 'Bag Filter Controls')!.id)!.due).toBe('2026-10-20')
+  expect(due()!.textContent).toContain('Oct 20, 2026')
+  await click(due())
+  await type(input(), '2026-11-01')
+  await act(async () => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  expect(due()!.textContent).toContain('Oct 20, 2026')
+})
+
+it('changes status from a small menu', async () => {
+  await click(button('Status of Submit safety plan: Not Started. Change'))
+  const choices = [...root.querySelectorAll('[role=menuitemradio]')]
+  expect(choices.map((c) => c.textContent)).toEqual(['Not Started', 'In Progress', 'Completed'])
+  expect(choices[0]!.getAttribute('aria-checked')).toBe('true')
+  await click(choices[1])
+  expect(button('Status of Submit safety plan: In Progress. Change')).not.toBeNull()
 })

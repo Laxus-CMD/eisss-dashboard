@@ -1,12 +1,12 @@
-import { ChevronDown, ChevronRight, Circle, CircleCheck, ListPlus, Pencil, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronRight, Circle, CircleCheck, ListPlus, Pencil, Trash2 } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import { cn } from '../../../lib'
-import type { Task } from '../../model'
+import { TASK_STATUSES, type Task } from '../../model'
 import { nameOf, useSession } from '../../store'
 import { isOverdue, subtaskCount, taskTiming } from '../../tasks'
 import { day, Status } from '../../ui'
 import Menu from '../../../components/Menu'
-import { moveTask } from './actions'
+import { moveTask, setDue } from './actions'
 
 export type RowAct = { edit: (t: Task) => void; addSub: (t: Task) => void; remove: (t: Task) => void }
 export type Node = { task: Task; subs: Task[] }
@@ -104,15 +104,51 @@ function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: R
       </td>
       <td className={cn('td !py-2 max-lg:hidden', sub && 'text-sm')}><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></td>
       <td className="td whitespace-nowrap !py-2 max-sm:!px-2">
-        <span className={cn('num block', sub && 'text-sm')}>{day(t.due)}</span>
-        <span className={cn('block text-xs', time.tone === 'late' ? 'font-medium text-late' : time.tone === 'soon' ? 'font-medium text-soon' : 'text-mute')}>{done && t.completedOn ? `Done ${day(t.completedOn)}` : time.label}</span>
+        <DueCell t={t} editable={editable} sub={sub}>
+          <span className={cn('block text-xs', time.tone === 'late' ? 'font-medium text-late' : time.tone === 'soon' ? 'font-medium text-soon' : 'text-mute')}>{done && t.completedOn ? `Done ${day(t.completedOn)}` : time.label}</span>
+        </DueCell>
         {/* On a phone the status sits under the date, so the row keeps name, date and status in view. */}
-        <span className="mt-1 block sm:hidden"><Status s={t.status} /></span>
+        <span className="mt-1 block sm:hidden"><StatusCell t={t} editable={editable} /></span>
       </td>
-      <td className="td !py-2 max-sm:hidden"><Status s={t.status} /></td>
+      <td className="td !py-2 max-sm:hidden"><StatusCell t={t} editable={editable} /></td>
       <td className="td !py-2 max-sm:!px-0">
         {editable && <Menu items={items} label={`Actions for ${t.name}`} />}
       </td>
     </tr>
+  )
+}
+
+/**
+ * The due date, changed where it sits: a click opens a date box with its calendar, and a date can be typed too.
+ * Enter or leaving the box saves; Escape puts it back.
+ */
+function DueCell({ t, editable, sub, children }: { t: Task; editable: boolean; sub?: boolean; children: ReactNode }) {
+  const [editing, setEditing] = useState(false)
+  const date = <span className={cn('num block', sub && 'text-sm')}>{day(t.due)}</span>
+  if (!editable) return <>{date}{children}</>
+  if (editing) {
+    const done = (v: string) => { setEditing(false); if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '2000-01-01') setDue(t, v) }
+    return (
+      <input type="date" autoFocus aria-label={`Due date of ${t.name}`} defaultValue={t.due} className="input num !min-h-8 w-40 !px-2 text-sm"
+        ref={(el) => { try { el?.showPicker?.() } catch { /* the calendar opens on click where showPicker is not allowed */ } }}
+        onBlur={(e) => done(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); done(e.currentTarget.value) } if (e.key === 'Escape') { e.stopPropagation(); setEditing(false) } }} />
+    )
+  }
+  return (
+    <button type="button" onClick={() => setEditing(true)} aria-label={`Change due date of ${t.name}, now ${day(t.due)}`} title="Change due date"
+      className="group -mx-2 -my-1 block rounded-box px-2 py-1 text-left hover:bg-side">
+      <span className="flex items-center gap-2">{date}<CalendarDays size={13} aria-hidden className="text-mute opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /></span>
+      {children}
+    </button>
+  )
+}
+
+/** The status, changed from a small menu of the three steps. */
+function StatusCell({ t, editable }: { t: Task; editable: boolean }) {
+  if (!editable) return <Status s={t.status} />
+  return (
+    <Menu left label={`Status of ${t.name}: ${t.status}. Change`} trigger={<span className="inline-flex items-center gap-1"><Status s={t.status} /><ChevronDown size={13} aria-hidden className="text-mute" /></span>}
+      items={TASK_STATUSES.map((st) => ({ label: st, current: st === t.status, onSelect: () => moveTask(t, st), content: <span className="flex flex-1 items-center justify-between gap-3"><Status s={st} />{st === t.status && <Check size={14} aria-hidden className="text-mute" />}</span> }))} />
   )
 }
