@@ -114,7 +114,7 @@ it('each headline figure matches the page it opens', async () => {
     ['Booked sales', () => main().textContent],
     ['Open pipeline', () => main().textContent],
     ['Active projects', () => main().querySelector('[role=tab][aria-selected=true] .num')?.textContent],
-    ['To collect', () => main().querySelector('section[aria-label="Outstanding"]')?.textContent],
+    ['To collect', () => main().querySelector('[data-kpi="Total outstanding"]')?.textContent],
   ] as const) {
     await dashboardAs('System Administrator')
     const value = figure(label)!

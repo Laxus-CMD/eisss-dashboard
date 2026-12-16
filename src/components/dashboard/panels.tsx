@@ -1,12 +1,11 @@
 // Portfolio panels that used to fill the Dashboard. They now sit on the pages that own the subject:
 // Project Reports, Comparison and Milestones and Billing.
-import { CalendarClock, HandCoins, HeartPulse } from 'lucide-react'
+import { CalendarClock, HeartPulse } from 'lucide-react'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { cn } from '../../lib'
 import { Card, HUE } from '../Card'
 import { Ring } from '../Meter'
 import { href } from '../../nav'
-import { peso, shortPeso } from '../../pms/rules'
 import { BudgetBurn, RiskMatrix, ScheduleStrip, Workload } from './Insights'
 import { FilterContext, useMetrics, type DashFilter } from './metrics'
 
@@ -87,23 +86,3 @@ export function WorkloadPanels() {
   )
 }
 
-function Aging() {
-  const m = useMetrics()
-  const max = Math.max(1, ...m.aging.map((a) => a.amount))
-  return (
-    <Card title="Receivables by age" icon={HandCoins} hue="billing" note="Days past the due date" className="mb-5">
-      <div className="grid grid-cols-5 gap-2" role="img" aria-label={m.aging.map((a) => `${a.name}: ${shortPeso(a.amount)}`).join(', ')}>
-        {m.aging.map((a, i) => (
-          <div key={a.name} title={`${a.name}: ${peso(a.amount)}, ${a.count} ${a.count === 1 ? 'invoice' : 'invoices'}`}>
-            <p className="num mb-1 text-center text-sm font-semibold">{shortPeso(a.amount)}</p>
-            <div className="flex h-32 items-end border-b border-line"><div className={cn('mx-auto w-full max-w-12 rounded-t-mark', i === 0 ? 'bg-billing' : 'bg-late')} style={{ height: `${Math.max(a.amount ? 4 : 0, (a.amount / max) * 100)}%` }} /></div>
-            <p className="mt-1 text-center text-xs text-mute">{a.name}</p>
-          </div>
-        ))}
-      </div>
-    </Card>
-  )
-}
-
-/** Unpaid invoices by how late they are. On Milestones and Billing. */
-export const Receivables = () => <Everyone><Aging /></Everyone>
