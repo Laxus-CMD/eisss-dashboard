@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { WARM, warmUp } from './test/warm'
 import App from './App'
 import { metricsFor } from './components/dashboard/metrics'
-import { attention, commitments, topOf } from './components/dashboard/work'
+import { attention, commitments, recentActivity, topOf } from './components/dashboard/work'
 import { href, PAGES } from './nav'
 import { canOpen } from './pms/access'
 import { setToday, today } from './pms/clock'
@@ -181,54 +181,48 @@ it('shows profit for the same projects on both dashboards, and overall sales to 
   expect(sales.textContent).toContain(`All territories${short(figures(null, 'quarter').booked)}`)
 })
 
-describe('the design tabs', () => {
-  const tabs = () => [...main().querySelectorAll('nav[aria-label="Dashboard designs"] a')].map((a) => a.textContent)
+describe('the dashboard tabs', () => {
+  const tabs = () => [...main().querySelectorAll('nav[aria-label="Dashboard tabs"] a')].map((a) => a.textContent)
   const heading = () => main().querySelector('h1')?.textContent
-  /** The tabs load on first open, so wait until the one asked for has replaced the page before. */
-  async function tab(id: string, title: RegExp) {
-    await visit(`#/?tab=${id}`)
-    for (let i = 0; i < 100 && !title.test(heading() ?? ''); i++) await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+  /** Widgets loads on first open, so wait until it has replaced the page before. */
+  async function widgets() {
+    await visit('#/?tab=widgets')
+    for (let i = 0; i < 100 && heading() !== 'Widgets'; i++) await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
   }
+  const board = () => [...main().querySelectorAll('section[aria-label="My board"] section[aria-label]')].map((s) => s.getAttribute('aria-label'))
 
-  it('shows every design to full access, each at its own address, on the same data', async () => {
+  it('offers the dashboard and widgets, and keeps a person\'s board between visits', async () => {
     await dashboardAs('System Administrator')
-    expect(tabs()).toEqual(['Dashboard', 'Workspace', 'Task overview', 'Horizon', 'Widgets'])
-    await tab('workspace', /^Welcome back/)
-    expect(heading()).toMatch(/^Welcome back/)
-    expect(boxes()).toEqual(expect.arrayContaining(['Projects', 'Task board', 'Calendar', 'Project in focus']))
-    await tab('tasks', /task overview/)
-    expect(heading()).toBe('Here is your task overview')
-    const done = getDb().tasks.filter((t) => !t.parentId && t.status === 'Completed' && getDb().projects.some((p) => p.id === t.projectId && !p.archived)).length
-    expect(main().querySelector('[data-kpi="Completed"] [data-value]')?.textContent).toBe(String(done))
-    await tab('horizon', /^Horizon$/)
-    expect(heading()).toBe('Horizon')
-    expect(boxes()).toEqual(expect.arrayContaining(['Constellation', 'Cash tide']))
-    expect(main().querySelectorAll('svg a[href]').length).toBeGreaterThan(0)
-  })
-
-  it('keeps a person\'s widget board between visits, and hides widgets their role cannot open', async () => {
-    await dashboardAs('System Administrator')
-    await tab('widgets', /^Widgets$/)
-    const board = () => [...main().querySelectorAll('section[aria-label="My board"] section[aria-label]')].map((s) => s.getAttribute('aria-label'))
+    expect(tabs()).toEqual(['Dashboard', 'Widgets'])
+    await widgets()
     expect(board()).toEqual(['Booked sales', 'Task completion', 'Gross profit', 'Next deadlines'])
-    const add = main().querySelector<HTMLButtonElement>('button[aria-label="Add Team workload to my board"]')!
-    await act(async () => add.click())
+    await act(async () => main().querySelector<HTMLButtonElement>('button[aria-label="Add Team workload to my board"]')!.click())
     expect(board()).toContain('Team workload')
     await visit('#/')
-    await tab('widgets', /^Widgets$/)
+    await widgets()
     expect(board()).toContain('Team workload')
-
-    await dashboardAs('Executive- View')
-    await tab('widgets', /^Widgets$/)
-    expect(main().textContent).not.toContain('Receivables aging')
   })
 
-  it('falls back to the dashboard for a tab the role cannot see', async () => {
-    const sales = getDb().roles.find((r) => !r.permissions.includes('projects.view') && !r.permissions.includes('super.users'))
-    if (!sales) return
-    await act(async () => switchUser(getDb().users.find((u) => u.roleId === sales.id)!.id))
-    await visit('#/?tab=horizon')
-    expect(tabs()).not.toContain('Horizon')
-    expect(heading()).not.toBe('Horizon')
+  it('shows a role only the widgets and deadlines it can open', async () => {
+    await dashboardAs('Executive- View')
+    await widgets()
+    expect(main().textContent).not.toContain('Receivables aging')
+    const deadlines = main().querySelector('section[aria-label="My board"] section[aria-label="Next deadlines"]')
+    const invoices = new Set(getDb().milestones.flatMap((m) => m.invoices).map((i) => i.number))
+    expect([...(deadlines?.querySelectorAll('li') ?? [])].some((li) => [...invoices].some((n) => li.textContent?.includes(n)))).toBe(false)
+  })
+})
+
+describe('recent activity', () => {
+  it('lists the newest changes first, only on pages the role can open, and links to them', async () => {
+    const all = recentActivity(getDb(), () => true, 50)
+    expect(all.map((a) => a.at)).toEqual([...all.map((a) => a.at)].sort().reverse())
+    const none = recentActivity(getDb(), () => false, 50)
+    expect(none).toEqual([])
+    await dashboardAs('Project Manager')
+    const box = main().querySelector('section[aria-label="Recent activity"]')
+    expect(box).not.toBeNull()
+    const can = canOf('Project Manager')
+    for (const a of box!.querySelectorAll('a')) expect(PAGES.some((p) => a.getAttribute('href') === href(p.label) && canOpen(p.label, can))).toBe(true)
   })
 })

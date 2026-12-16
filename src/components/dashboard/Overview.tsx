@@ -16,10 +16,10 @@ import Picker from '../Picker'
 import Switch from '../Switch'
 import Folder, { MARKS } from './Folder'
 import { healthParts, overview, pct, sections } from './figures'
-import { NeedsList, Upcoming } from './lists'
+import { NeedsList, RecentActivity, Upcoming } from './lists'
 import SalesCard, { territoriesHref } from './SalesCard'
 import Trend from './Trend'
-import { attention, commitments } from './work'
+import { attention, commitments, recentActivity } from './work'
 
 const DAYS = 30
 const LATE = 'rgb(var(--late))', SOON = 'rgb(var(--soon-mark))', REST = 'rgb(var(--silver))'
@@ -32,6 +32,7 @@ export default function Overview({ controls }: { controls?: ReactNode }) {
   const o = useMemo(() => overview(db, period, slug || null), [db, period, slug])
   const needs = useMemo(() => attention(db, o.m, user.id, can, true), [db, o.m, user.id, can])
   const due = useMemo(() => commitments(db, o.m, can, { days: DAYS, tasks: 'critical' }), [db, o.m, can])
+  const activity = useMemo(() => recentActivity(db, can), [db, can])
   const { m, sales, owed } = o
   const reach = sales.booked / sales.target
   const billing = href('Project Milestones')
@@ -144,8 +145,9 @@ export default function Overview({ controls }: { controls?: ReactNode }) {
           </Card>
         )}
 
-        <Upcoming items={due} days={DAYS} link={see.billing ? { to: billing, text: 'Billing' } : undefined} className="col-span-2 max-lg:order-5 lg:col-span-8" />
-        <SalesCard period={period} slug={slug} className="col-span-2 max-lg:order-6 lg:col-span-4" />
+        <Upcoming items={due} days={DAYS} link={see.billing ? { to: billing, text: 'Billing' } : undefined} className="col-span-2 max-lg:order-5 lg:col-span-4" />
+        <RecentActivity items={activity} className="col-span-2 max-lg:order-6 lg:col-span-4" />
+        <SalesCard period={period} slug={slug} className="col-span-2 max-lg:order-7 lg:col-span-4" />
       </div>
     </div>
   )

@@ -1,21 +1,39 @@
 // Widgets: a gallery of small live views on the same data. Add the ones you want to your own board, in your order.
 import { ArrowLeft, ArrowRight, ChevronRight, Minus, Plus, Search, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { TERRITORIES } from '../../../data/salesData'
-import { cn, formatDay, storage } from '../../../lib'
-import { href } from '../../../nav'
-import { agingReport } from '../../../pms/aging'
-import { profitTotals, projectProfits } from '../../../pms/profit'
-import { shortPeso } from '../../../pms/rules'
-import { nameOf, useSession } from '../../../pms/store'
-import { byStage, figures, monthly, short } from '../../../sales'
-import { Meter, Parts, Ring } from '../../Meter'
-import Picker from '../../Picker'
-import { COLOR } from '../../territories/PhMap'
-import { healthParts, sections } from '../figures'
-import { metricsFor } from '../metrics'
-import { Avatar, pct } from './bits'
-import { useDesignData } from './data'
+import { TERRITORIES } from '../../data/salesData'
+import { cn, formatDay, storage } from '../../lib'
+import { href } from '../../nav'
+import { agingReport } from '../../pms/aging'
+import { profitTotals, projectProfits } from '../../pms/profit'
+import { shortPeso } from '../../pms/rules'
+import { today } from '../../pms/clock'
+import { addDays } from '../../pms/model'
+import { nameOf, useSession } from '../../pms/store'
+import { isOverdue } from '../../pms/tasks'
+import { byStage, figures, monthly, short } from '../../sales'
+import { Meter, Parts, Ring } from '../Meter'
+import Picker from '../Picker'
+import { COLOR } from '../territories/PhMap'
+import { healthParts, sections } from './figures'
+import { metricsFor } from './metrics'
+import { Avatar } from '../Avatar'
+import { commitments } from './work'
+
+const pct = (n: number) => `${Math.round(n * 100)}%`
+
+/** Top-level tasks on projects that are not archived, counted the way the Tasks page counts them. */
+function useTasks() {
+  const { db } = useSession()
+  return useMemo(() => {
+    const now = today(), live = new Set(db.projects.filter((p) => !p.archived).map((p) => p.id))
+    const top = db.tasks.filter((t) => live.has(t.projectId) && !t.parentId)
+    const done = top.filter((t) => t.status === 'Completed').length
+    const overdue = top.filter((t) => isOverdue(t, now)).sort((a, b) => a.due.localeCompare(b.due))
+    const done30 = db.tasks.filter((t) => live.has(t.projectId) && t.status === 'Completed' && t.completedOn > addDays(now, -30) && t.completedOn <= now).length
+    return { top, total: top.length, done, overdue, done30 }
+  }, [db])
+}
 
 type Group = 'Sales and finance' | 'Projects and tasks'
 type Needs = 'sales' | 'projects' | 'billing'
@@ -67,31 +85,33 @@ function ProfitW() {
   return <><Big late={t.profit < 0}>{shortPeso(t.profit)}</Big><Small>{t.margin === null ? 'Nothing invoiced yet' : `${pct(t.margin)} margin on ${shortPeso(t.billed)} invoiced`}</Small><span className="mt-4 block"><Meter thick value={Math.abs(t.margin ?? 0)} color={t.profit < 0 ? LATE : INK} label={`${pct(t.margin ?? 0)} margin`} /></span><Small>Planned margin {t.plannedMargin === null ? 'none' : pct(t.plannedMargin)}</Small></>
 }
 function CompletionW() {
-  const d = useDesignData(), share = d.counts.total ? d.counts.done / d.counts.total : 0
-  return <><Big>{pct(share)}</Big><Small>{d.counts.done} of {d.counts.total} tasks done</Small><span className="mt-4 block"><Meter thick value={share} label={`${pct(share)} of tasks done`} /></span><Small>{d.done30} finished in the last 30 days</Small></>
+  const d = useTasks(), share = d.total ? d.done / d.total : 0
+  return <><Big>{pct(share)}</Big><Small>{d.done} of {d.total} tasks done</Small><span className="mt-4 block"><Meter thick value={share} label={`${pct(share)} of tasks done`} /></span><Small>{d.done30} finished in the last 30 days</Small></>
 }
 function HealthW() {
   const { db } = useSession(), m = metricsFor(db, { manager: '', months: 6 }), parts = healthParts(m.health)
   return <div className="flex items-center gap-5 [&>div]:size-28"><Ring parts={parts} value={String(m.rows.length)} caption="active" /><ul className="grid flex-1 gap-2 text-sm">{parts.map((p) => <li key={p.name} className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: p.color }} /><span className="text-mute">{p.name}</span><span className="num ml-auto font-medium">{p.value}</span></li>)}</ul></div>
 }
 function OverdueW() {
-  const d = useDesignData(), { db } = useSession()
-  return <><Big late={d.counts.overdue > 0}>{d.counts.overdue}</Big><Small>tasks past their due date</Small><ul className="mt-3 grid gap-2">{d.overdueTasks.slice(0, 3).map((t) => <li key={t.id} className="flex items-center gap-2 text-sm"><Avatar name={nameOf.emp(db, t.assigneeId)} className="!size-6 !border-0" /><span className="min-w-0 flex-1 truncate">{t.name}</span><span className="num text-xs text-late">{formatDay(t.due, { month: 'short', day: 'numeric' })}</span></li>)}</ul></>
+  const d = useTasks(), { db } = useSession()
+  return <><Big late={d.overdue.length > 0}>{d.overdue.length}</Big><Small>tasks past their due date</Small><ul className="mt-3 grid gap-2">{d.overdue.slice(0, 3).map((t) => <li key={t.id} className="flex items-center gap-2 text-sm"><Avatar name={nameOf.emp(db, t.assigneeId)} className="!size-6" /><span className="min-w-0 flex-1 truncate">{t.name}</span><span className="num text-xs text-late">{formatDay(t.due, { month: 'short', day: 'numeric' })}</span></li>)}</ul></>
 }
 function DeadlinesW() {
-  const d = useDesignData(), next = d.events.filter((e) => e.days >= 0).slice(0, 4)
-  return <ul className="grid gap-3">{next.map((e) => <li key={e.id} className="flex min-w-0 items-start gap-3 text-sm"><span className="num w-12 shrink-0 rounded-inset bg-side py-1 text-center text-xs">{formatDay(e.date, { month: 'short', day: 'numeric' })}</span><span className="min-w-0"><span className="block truncate font-medium">{e.title}</span><span className="block truncate text-xs text-mute">{e.sub}</span></span></li>)}</ul>
+  const { db, can } = useSession(), m = metricsFor(db, { manager: '', months: 6 })
+  const next = useMemo(() => commitments(db, m, can, { days: 30, tasks: 'all', phases: true }).slice(0, 4), [db, m, can])
+  if (!next.length) return <p className="text-sm text-mute">Nothing due in the next 30 days.</p>
+  return <ul className="grid gap-3">{next.map((e) => <li key={e.key} className="flex min-w-0 items-start gap-3 text-sm"><span className="num w-12 shrink-0 rounded-inset bg-side py-1 text-center text-xs">{formatDay(e.date, { month: 'short', day: 'numeric' })}</span><span className="min-w-0"><span className="block truncate font-medium">{e.title}</span><span className="block truncate text-xs text-mute">{e.sub}</span></span></li>)}</ul>
 }
 function BudgetW() {
   const { db } = useSession(), m = metricsFor(db, { manager: '', months: 6 }), used = m.budget.total ? m.budget.spent / m.budget.total : 0, over = m.rows.filter((r) => r.over).length
   return <><Big late={used > 1}>{pct(used)}</Big><Small>{shortPeso(m.budget.spent)} of {shortPeso(m.budget.total)}</Small><span className="mt-4 block"><Meter thick value={used} color={used > 1 ? LATE : INK} label={`${pct(used)} of budget used`} /></span><Small>{over ? `${over} project${over === 1 ? '' : 's'} over budget` : 'No project over budget'}</Small></>
 }
 function WorkloadW() {
-  const d = useDesignData(), { db } = useSession()
+  const d = useTasks(), { db } = useSession()
   const by = new Map<string, number>()
   for (const t of d.top) if (t.status !== 'Completed' && t.assigneeId) by.set(t.assigneeId, (by.get(t.assigneeId) ?? 0) + 1)
   const rows = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5), max = Math.max(1, ...rows.map((r) => r[1]))
-  return <ul className="grid gap-2">{rows.map(([id, n]) => <li key={id} className="grid grid-cols-[28px_minmax(0,1fr)_24px] items-center gap-2 text-sm"><Avatar name={nameOf.emp(db, id)} className="!size-6 !border-0" /><span className="min-w-0"><span className="block truncate text-xs">{nameOf.emp(db, id)}</span><Meter value={n / max} label={`${n} open tasks`} /></span><span className="num text-right text-xs">{n}</span></li>)}</ul>
+  return <ul className="grid gap-2">{rows.map(([id, n]) => <li key={id} className="grid grid-cols-[28px_minmax(0,1fr)_24px] items-center gap-2 text-sm"><Avatar name={nameOf.emp(db, id)} className="!size-6" /><span className="min-w-0"><span className="block truncate text-xs">{nameOf.emp(db, id)}</span><Meter value={n / max} label={`${n} open tasks`} /></span><span className="num text-right text-xs">{n}</span></li>)}</ul>
 }
 
 export const WIDGETS: Widget[] = [
