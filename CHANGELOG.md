@@ -14,6 +14,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - My work names the stage each project is in, with a note when it is late or about to start. The headline cards are smaller, and each one has a small chart of what its number is made of. (#17) (6821ace)
 - Tasks is one list grouped by project, then task, then subtask. Projects are split by ID prefix and the most urgent comes first. Tasks can have subtasks. Each project shows whether it is on track, at risk or overdue, and why. One box finds a task, a person or a project, and views narrow to your work, overdue work or the next 7 days. Due dates and status change in place. A bar above the views shows how many tasks are complete. Admin Logs can load a small Tasks demo. (#19) (485b445)
 - Milestones and Billing follows the live Project Milestones page: pick a project to see its value, invoiced, collected and outstanding amounts, then each milestone with its invoices. Milestones can be edited, and deleted while they have no invoices. Below it, receivables aging for all projects groups unpaid balances by days past due, with a priority and next step for each group, and lists the invoices and customers to chase first. Project Managers can now add and edit milestones. Saved data moves to version 3 to pick this up. (#20) (38f1c44)
+- dashboard: Sales, profit, activity and a widget board (#21) (a710c0d)
 
 ### Changed
 
