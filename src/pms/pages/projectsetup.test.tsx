@@ -8,6 +8,8 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { WARM, warmUp } from '../../test/warm'
 import App from '../../App'
 import { categoryOfAccount } from './projects/LineEditor'
+import { signed } from './projects/BudgetParts'
+import { peso, sum } from '../rules'
 import { getDb, resetSample, switchUser } from '../store'
 
 const root = document.createElement('div')
@@ -39,7 +41,7 @@ async function attach(label: string, name: string) {
   Object.defineProperty(input, 'files', { value: [new File(['%PDF'], name, { type: 'application/pdf' })], configurable: true })
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
 }
-const go = (label: string) => click([...form().querySelectorAll('nav[aria-label="Sections"] button')].find((b) => b.querySelector('span span')?.textContent === label))
+const go = (label: string) => click([...form().querySelectorAll('nav[aria-label="Sections"] button')].find((b) => b.querySelector('.truncate')?.textContent === label))
 const db = () => getDb()
 const customer = () => db().customers.find((c) => c.subsidiaries.length > 0)!
 const pm = () => db().employees.find((x) => x.isProjectManager && !x.archived)!
@@ -132,7 +134,7 @@ it('keeps every entry and attachment when moving between sections', async () => 
 it('enters three budget lines back to back, with accounts by category, searched cost centers, edits and live totals', async () => {
   await go('Budget')
   expect(section('budget').textContent).toContain('No budget lines yet.')
-  await click(button('Add line', section('budget')))
+  await click(button('Add budget line', section('budget')))
   const e = editor()!
   expect(field<HTMLButtonElement>('Chart of Account', e)!.disabled).toBe(true)
   expect(e.textContent).toContain('Pick a work order category first.')
@@ -154,14 +156,14 @@ it('enters three budget lines back to back, with accounts by category, searched 
   const rows = section('budget').querySelectorAll('table tbody tr')
   expect(rows).toHaveLength(3)
   const totals = () => section('budget').querySelector('[aria-label="Budget totals"]')!.textContent
-  expect(totals()).toMatch(/Total₱40,000\.50.*CapEx₱0\.00.*OpEx₱40,000\.50/)
+  expect(totals()).toMatch(/Total budget₱40,000\.50.*Capital expenditure₱0\.00.*Operating expenditure₱40,000\.50/)
   await click(button(`Edit ${mine[1]!.code} · ${mine[1]!.name}`, section('budget')))
   await type(field('Amount', editor()!), '12000')
   await click(button('Save line', editor()!))
-  expect(totals()).toContain('Total₱42,000.50')
+  expect(totals()).toContain('Total budget₱42,000.50')
   await click(button(`Remove ${mine[2]!.code} · ${mine[2]!.name}`, section('budget')))
   expect(section('budget').querySelectorAll('table tbody tr')).toHaveLength(2)
-  expect(totals()).toContain('Total₱37,000.00')
+  expect(totals()).toContain('Total budget₱37,000.00')
 })
 
 it('on Create with gaps, opens the first section in need, focuses its first field and names the others', async () => {
@@ -183,7 +185,7 @@ it('saves a planned project without phases or a kickoff date through the same cr
   await attach('PO document', 'BFM-PO-4200.pdf')
   await attach('Contract document', 'BFM-contract.pdf')
   await go('Budget')
-  await click(button('Add line', section('budget')))
+  await click(button('Add budget line', section('budget')))
   const cat = db().categories.find((c) => db().accounts.some((a) => categoryOfAccount(db(), a.id) === c.id))!
   await addLine(cat.name, () => true, '25000', false)
   await click(button('Create project'))
@@ -219,7 +221,7 @@ it('with phases, asks for the kickoff and planned dates, and Completed needs an 
   await type(field('Actual end', plan), '2026-08-19')
   expect(plan.textContent).not.toContain('Every phase needs an actual end date')
   await go('Budget')
-  await click(button('Add line', section('budget')))
+  await click(button('Add budget line', section('budget')))
   const cat = db().categories.find((c) => db().accounts.some((a) => categoryOfAccount(db(), a.id) === c.id))!
   await addLine(cat.name, () => true, '1000', false)
   await click(button('Create project'))
@@ -247,6 +249,29 @@ it('opens a saved project read only with its related records, and edits keep in-
   await click(button(`Edit ${acct.code} · ${acct.name}`, sheet()))
   expect(editor()!.textContent).toContain('This line has cost entries. Only its amount can change.')
   expect(field<HTMLButtonElement>('Work Order Category', editor()!)!.disabled).toBe(true)
+  await type(field('Amount', editor()!), String(usedLine.amount + 1000))
+  expect(editor()!.textContent).toContain(`Saved ${peso(usedLine.amount, true)}`)
+  expect(editor()!.textContent).toContain('+₱1,000.00')
+  await click(button('Save line', editor()!))
+  const row = () => sheet().querySelector<HTMLElement>('tbody tr[data-pending]')
+  expect(row()!.textContent).toContain('+₱1,000.00 pending')
+  const overview = () => sheet().querySelector('[aria-label="Budget overview"]')!.textContent!
+  expect(overview()).toContain('+₱1,000.00 pending')
+  expect(overview()).toContain(`Saved ${peso(sum(p.budgets, (b) => b.amount), true)}`)
+  // Undo puts the saved line back; the row and the overview are clean again.
+  await click(button(`Undo changes to ${acct.code} · ${acct.name}`, sheet()))
+  expect(row()).toBeNull()
+  expect(overview()).not.toContain('pending')
+  // A removed line waits below the ledger and can be restored.
+  const free = p.budgets.find((b) => !db().entries.some((en) => en.budgetId === b.id))
+  if (free) {
+    const fa = db().accounts.find((a) => a.id === free.accountId)!
+    await click(button(`Remove ${fa.code} · ${fa.name}`, sheet()))
+    expect(sheet().querySelector('[aria-label="Removed lines"]')!.textContent).toContain(`${signed(-free.amount)} pending`)
+    await click(button('Restore', sheet()))
+    expect(sheet().querySelector('[aria-label="Removed lines"]')).toBeNull()
+  }
+  await click(button(`Edit ${acct.code} · ${acct.name}`, sheet()))
   await type(field('Amount', editor()!), String(usedLine.amount + 1000))
   await click(button('Save line', editor()!))
   await click(button('Save changes', sheet()))

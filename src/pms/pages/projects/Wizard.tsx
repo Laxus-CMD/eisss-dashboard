@@ -93,10 +93,10 @@ export function Wizard({ mode, id, onClose, onMode }: { mode: Mode; id?: string;
   const at = SECTIONS.findIndex((s) => s.id === place)
   const next = at >= 0 && at < SECTIONS.length - 1 ? SECTIONS[at + 1]! : null
   const go = (p: Place) => { setPlace(p); const pane = body.current?.closest('.overflow-y-auto'); if (pane) pane.scrollTop = 0 }
-  const badge = (p: Place) => p !== 'related' && counts[p] > 0 && <span className="num ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-late-bg px-1 text-xs font-semibold text-late" title={`${plural(counts[p], 'field')} need attention`}>{counts[p]}</span>
+  const badge = (p: Place) => p !== 'related' && counts[p] > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-late-bg px-1 text-xs font-semibold text-late" title={`${plural(counts[p], 'field')} need attention`}>{counts[p]}</span>
 
   return (
-    <Sheet open wide title={title} sub={view ? 'Read only' : mode === 'edit' ? 'Editing. Changes save when you press Save changes.' : 'Nothing is saved until you press Create project.'} onClose={onClose}
+    <Sheet open wide className={cn('transition-[max-width] duration-300', place === 'budget' && 'md:!max-w-[1240px]')} title={title} sub={view ? 'Read only' : mode === 'edit' ? 'Editing. Changes save when you press Save changes.' : 'Nothing is saved until you press Create project.'} onClose={onClose}
       footer={view ? (
         <>{can('projects.edit') && <button type="button" className="btn" onClick={() => onMode('edit')}><Pencil size={15} aria-hidden />Edit</button>}<button type="button" className="btn-main" onClick={onClose}>Close</button></>
       ) : (
@@ -106,19 +106,16 @@ export function Wizard({ mode, id, onClose, onMode }: { mode: Mode; id?: string;
           <button type="button" className="btn-main" onClick={save}><Check size={16} aria-hidden />{mode === 'create' ? 'Create project' : 'Save changes'}</button>
         </>
       )}>
-      <div ref={body} className="md:grid md:grid-cols-[168px_minmax(0,1fr)] md:gap-10">
-        <nav aria-label="Sections" className="no-print max-md:mb-6">
-          <ol className="flex rounded-box bg-side p-1 md:sticky md:top-0 md:flex-col md:gap-1 md:bg-transparent md:p-0">
+      <div ref={body}>
+        <nav aria-label="Sections" className="no-print mb-6">
+          <ol className="flex w-full rounded-box bg-side p-1 md:w-fit">
             {places.map((s, i) => (
               <li key={s.id} className="min-w-0 flex-1 md:flex-none">
                 <button type="button" aria-current={place === s.id ? 'step' : undefined} onClick={() => go(s.id)}
-                  className={cn('flex min-h-11 w-full items-center gap-2 rounded-inset px-2 text-left text-sm transition-colors md:gap-3 md:px-3 md:py-2',
-                    place === s.id ? 'bg-card font-semibold text-ink shadow-rest md:bg-side md:shadow-none' : 'text-mute hover:text-ink md:hover:bg-side/60')}>
-                  <span aria-hidden className={cn('num hidden size-6 shrink-0 place-items-center rounded-full border text-xs md:grid', place === s.id ? 'border-ink' : 'border-line')}>{i + 1}</span>
-                  <span className="min-w-0 flex-1 max-md:text-center">
-                    <span className="block truncate">{s.label}</span>
-                    <span className="hidden truncate text-xs font-normal text-mute md:block">{s.hint}</span>
-                  </span>
+                  className={cn('flex min-h-10 w-full items-center justify-center gap-2 rounded-inset px-3 text-sm transition-colors md:px-4',
+                    place === s.id ? 'bg-card font-semibold text-ink shadow-rest' : 'text-mute hover:text-ink')}>
+                  <span aria-hidden className={cn('num hidden size-5 shrink-0 place-items-center rounded-full border text-xs md:grid', place === s.id ? 'border-ink' : 'border-silver')}>{i + 1}</span>
+                  <span className="truncate">{s.label}</span>
                   {badge(s.id)}
                 </button>
               </li>
