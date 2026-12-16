@@ -25,7 +25,7 @@ export function PageHead({ title, count, children }: { title: string; count?: st
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
-          {count && <p className="num text-mute">{count}</p>}
+          {count && <p className="num mt-2 text-mute">{count}</p>}
         </div>
         {children && <div className="no-print flex flex-wrap items-center gap-2">{children}</div>}
       </div>

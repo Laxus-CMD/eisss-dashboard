@@ -4,7 +4,7 @@ import { cn } from '../../../lib'
 import { TASK_STATUSES, type Task } from '../../model'
 import { nameOf, useSession } from '../../store'
 import { isOverdue, subtaskCount, taskTiming } from '../../tasks'
-import { day, Status } from '../../ui'
+import { day } from '../../ui'
 import Menu from '../../../components/Menu'
 import { moveTask, setDue } from './actions'
 
@@ -19,10 +19,10 @@ export function TaskHead() {
   return (
     <thead className="table-head">
       <tr>
-        <th scope="col" className="th">Project <span aria-hidden>›</span> Task <span aria-hidden>›</span> Subtask</th>
-        <th scope="col" className="th max-lg:hidden">Assignee</th>
-        <th scope="col" className="th">Task due</th>
-        <th scope="col" className="th max-sm:hidden">Status</th>
+        <th scope="col" className="th !pl-5">Project <span aria-hidden>›</span> Task <span aria-hidden>›</span> Subtask</th>
+        <th scope="col" className="th w-px max-lg:hidden">Assignee</th>
+        <th scope="col" className="th w-px">Task due</th>
+        <th scope="col" className="th w-px max-sm:hidden">Status</th>
         <th scope="col" className="th w-px"><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
@@ -49,11 +49,13 @@ export function TaskRows({ nodes, act, mark = '', unfold = false }: { nodes: Nod
           <Fragment key={task.id}>
             <Row t={task} act={act} editable={editable} mark={mark}
               lead={subs.length ? (
-                <button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} subtasks of ${task.name}`} onClick={() => toggle(task.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-mute hover:bg-side hover:text-ink">
+                <button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} subtasks of ${task.name}`} onClick={() => toggle(task.id)} className="grid size-9 shrink-0 place-items-center rounded-full text-mute hover:bg-side hover:text-ink">
                   {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </button>
-              ) : <span className="size-7 shrink-0" />}
-              note={subs.length ? <><span className={cn('num', c.done === c.total && 'text-good')}>{c.done} of {c.total} done</span>{late > 0 && <span className="font-medium text-late"> · {late} subtask{late === 1 ? '' : 's'} overdue</span>}</> : undefined} />
+              ) : <span className="size-9 shrink-0" />}
+              note={subs.length ? (late > 0
+                ? <><span className="font-medium text-late">{late} subtask{late === 1 ? '' : 's'} overdue</span><span className="num"> · {c.done} of {c.total} done</span></>
+                : <span className={cn('num', c.done === c.total && 'text-good')}>{c.done} of {c.total} subtasks done</span>) : undefined} />
             {open && subs.map((s) => <Row key={s.id} t={s} act={act} editable={editable} mark={mark} sub />)}
           </Fragment>
         )
@@ -80,38 +82,39 @@ function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: R
     { label: `Delete ${sub ? 'subtask' : 'task'}`, icon: Trash2, onSelect: () => act.remove(t), danger: true },
   ]
   return (
-    <tr className={cn('border-t border-line/60', sub && 'bg-paper/40')}>
+    <tr className={cn('border-t border-line/60 align-top', sub && 'bg-paper/30')}>
       <td className="td !py-0 max-sm:!px-1">
         {/* Guide lines: one for the project a row sits in, and one more for the task a subtask sits under. */}
         <div className="flex min-w-0 items-stretch">
-          <span aria-hidden className="ml-3 w-4 shrink-0 border-l border-line sm:ml-4 sm:w-6" />
-          {sub && <span aria-hidden className="ml-3 w-4 shrink-0 border-l border-line sm:w-6" />}
-          <div className="flex min-w-0 flex-1 items-start gap-1 py-2">
-          {sub ? <span aria-hidden className="size-7 shrink-0 max-sm:hidden" /> : lead}
+          <span aria-hidden className="ml-3 w-3 shrink-0 border-l border-line sm:ml-6 sm:w-5" />
+          {sub && <span aria-hidden className="ml-4 w-3 shrink-0 border-l border-line sm:ml-5 sm:w-6" />}
+          <div className={cn('flex min-w-0 flex-1 items-start gap-2', sub ? 'py-3' : 'py-4')}>
+          {sub ? null : lead}
           {editable && (
             <button type="button" aria-label={done ? `Reopen ${t.name}` : `Mark ${t.name} done`} title={done ? 'Reopen' : 'Mark done'} onClick={() => moveTask(t, done ? 'In Progress' : 'Completed')}
-              className={cn('grid size-7 shrink-0 place-items-center rounded-full hover:bg-side', done ? 'text-good' : 'text-silver hover:text-ink')}>
-              {done ? <CircleCheck size={17} /> : <Circle size={17} />}
+              className={cn('grid size-9 shrink-0 place-items-center rounded-full hover:bg-side', done ? 'text-good' : 'text-silver hover:text-ink')}>
+              {done ? <CircleCheck size={sub ? 17 : 19} /> : <Circle size={sub ? 17 : 19} />}
             </button>
           )}
           <div className="min-w-0 pt-1">
-            <p className={cn('break-words', sub ? 'text-sm' : 'font-medium', done && 'text-mute')}><Marked text={t.name} mark={mark} /></p>
-            {(note || t.description) && <p className="text-xs text-mute">{note}{note && t.description && ' · '}{t.description}</p>}
-            <p className="text-xs text-mute lg:hidden"><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></p>
+            <p className={cn('break-words', sub ? 'text-sm' : 'text-base font-medium', done && 'text-mute')}><Marked text={t.name} mark={mark} /></p>
+            {note && <p className="mt-1 text-sm text-mute">{note}</p>}
+            {t.description && <p className="mt-1 line-clamp-2 text-sm text-mute">{t.description}</p>}
+            <p className="mt-1 text-sm text-mute lg:hidden"><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></p>
           </div>
           </div>
         </div>
       </td>
-      <td className={cn('td !py-2 max-lg:hidden', sub && 'text-sm')}><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></td>
-      <td className="td whitespace-nowrap !py-2 max-sm:!px-2">
-        <DueCell t={t} editable={editable} sub={sub}>
-          <span className={cn('block text-xs', time.tone === 'late' ? 'font-medium text-late' : time.tone === 'soon' ? 'font-medium text-soon' : 'text-mute')}>{done && t.completedOn ? `Done ${day(t.completedOn)}` : time.label}</span>
+      <td className={cn('td whitespace-nowrap text-sm max-lg:hidden', sub ? '!pt-4' : '!pt-5')}><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></td>
+      <td className={cn('td whitespace-nowrap max-sm:!px-2', sub ? '!pt-4' : '!pt-5')}>
+        <DueCell t={t} editable={editable}>
+          <span className={cn('mt-1 block text-sm', time.tone === 'late' ? 'font-medium text-late' : time.tone === 'soon' ? 'font-medium text-soon' : 'text-mute')}>{done && t.completedOn ? `Done ${day(t.completedOn)}` : time.label}</span>
         </DueCell>
         {/* On a phone the status sits under the date, so the row keeps name, date and status in view. */}
-        <span className="mt-1 block sm:hidden"><StatusCell t={t} editable={editable} /></span>
+        <span className="mt-2 block sm:hidden"><StatusCell t={t} editable={editable} /></span>
       </td>
-      <td className="td !py-2 max-sm:hidden"><StatusCell t={t} editable={editable} /></td>
-      <td className="td !py-2 max-sm:!px-0">
+      <td className={cn('td whitespace-nowrap max-sm:hidden', sub ? '!pt-4' : '!pt-5')}><StatusCell t={t} editable={editable} /></td>
+      <td className={cn('td max-sm:!px-0', sub ? '!pt-3' : '!pt-4')}>
         {editable && <Menu items={items} label={`Actions for ${t.name}`} />}
       </td>
     </tr>
@@ -122,9 +125,9 @@ function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: R
  * The due date, changed where it sits: a click opens a date box with its calendar, and a date can be typed too.
  * Enter or leaving the box saves; Escape puts it back.
  */
-function DueCell({ t, editable, sub, children }: { t: Task; editable: boolean; sub?: boolean; children: ReactNode }) {
+function DueCell({ t, editable, children }: { t: Task; editable: boolean; children: ReactNode }) {
   const [editing, setEditing] = useState(false)
-  const date = <span className={cn('num block', sub && 'text-sm')}>{day(t.due)}</span>
+  const date = <span className="num block text-sm">{day(t.due)}</span>
   if (!editable) return <>{date}{children}</>
   if (editing) {
     const done = (v: string) => { setEditing(false); if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '2000-01-01') setDue(t, v) }
@@ -144,11 +147,14 @@ function DueCell({ t, editable, sub, children }: { t: Task; editable: boolean; s
   )
 }
 
+const MARK: Record<Task['status'], string> = { 'Not Started': 'border-2 border-silver', 'In Progress': 'border-2 border-info bg-info/30', Completed: 'bg-good' }
+const Status = ({ s }: { s: Task['status'] }) => <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm"><span aria-hidden className={cn('size-2 shrink-0 rounded-full', MARK[s])} />{s}</span>
+
 /** The status, changed from a small menu of the three steps. */
 function StatusCell({ t, editable }: { t: Task; editable: boolean }) {
   if (!editable) return <Status s={t.status} />
   return (
-    <Menu left label={`Status of ${t.name}: ${t.status}. Change`} trigger={<span className="inline-flex items-center gap-1"><Status s={t.status} /><ChevronDown size={13} aria-hidden className="text-mute" /></span>}
+    <Menu left label={`Status of ${t.name}: ${t.status}. Change`} trigger={<span className="-mx-2 -my-1 inline-flex items-center gap-1 rounded-box px-2 py-1 hover:bg-side"><Status s={t.status} /><ChevronDown size={13} aria-hidden className="text-mute" /></span>}
       items={TASK_STATUSES.map((st) => ({ label: st, current: st === t.status, onSelect: () => moveTask(t, st), content: <span className="flex flex-1 items-center justify-between gap-3"><Status s={st} />{st === t.status && <Check size={14} aria-hidden className="text-mute" />}</span> }))} />
   )
 }

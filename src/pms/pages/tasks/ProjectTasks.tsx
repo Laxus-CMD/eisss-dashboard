@@ -1,20 +1,20 @@
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderOpen, Folder, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, FolderOpen, Plus } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib'
 import type { Project, Task } from '../../model'
 import { nameOf, useSession } from '../../store'
 import { byUrgency, inView, keepMatching, matchProject, matchTask, PREFIXES, projectSummary, taskQueue, VIEWS, type QueueItem, type ScheduleHealth, type View } from '../../tasks'
-import { Ask, Chip, day, NewButton, PageHead, Toolbar } from '../../ui'
-import type { Tone } from '../../../components/Pill'
+import { Ask, day, NewButton, PageHead } from '../../ui'
 import { deleteTask } from './actions'
 import { Find } from './Find'
 import { TaskForm } from './TaskForm'
 import { COLS, TaskHead, TaskRows, type RowAct } from './TaskTable'
 
-const TONE: Record<ScheduleHealth, Tone> = { Overdue: 'late', 'At risk': 'soon', 'On track': 'good', Complete: 'good', 'No tasks': 'neutral', 'No due dates': 'neutral' }
+const DOT: Record<ScheduleHealth, string> = { Overdue: 'bg-late', 'At risk': 'bg-soon', 'On track': 'bg-good', Complete: 'bg-good', 'No tasks': 'bg-silver', 'No due dates': 'bg-silver' }
+const WORD: Record<ScheduleHealth, string> = { Overdue: 'text-late', 'At risk': 'text-soon', 'On track': 'text-mute', Complete: 'text-mute', 'No tasks': 'text-mute', 'No due dates': 'text-mute' }
 const s = (n: number) => (n === 1 ? '' : 's')
 
-export const HealthLabel = ({ h }: { h: ScheduleHealth }) => <Chip tone={TONE[h]}>{h}</Chip>
+export const HealthLabel = ({ h }: { h: ScheduleHealth }) => <span className={cn('inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium', WORD[h])}><span aria-hidden className={cn('size-2 rounded-full', DOT[h])} />{h}</span>
 
 type Form = { task?: Task; parent?: Task; projectId: string }
 type Group = { p: Project; s: ReturnType<typeof projectSummary>; open: QueueItem[] }
@@ -69,15 +69,15 @@ export function ProjectTasks() {
   return (
     <div>
       <PageHead title="Tasks" count={narrowed ? `${found} match${found === 1 ? '' : 'es'} in ${shown.length} project${s(shown.length)}` : `${openTasks.length} open tasks across ${shown.length} projects`} />
-      <Toolbar>
+      <div className="no-print mb-6 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Find value={query} onChange={setQuery} />
-        <div role="group" aria-label="Views" className="flex flex-wrap gap-1">
+        <div role="group" aria-label="Views" className="flex flex-wrap gap-1 rounded-full bg-side p-1">
           {VIEWS.map((v) => {
             const n = openTasks.filter((t) => inView(t, v.id, me)).length
             return (
               <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)}
-                className={cn('inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-sm transition-colors', view === v.id ? 'bg-ink text-paper' : 'text-mute hover:bg-side hover:text-ink')}>
-                {v.label}<span className={cn('num text-xs', view === v.id ? 'opacity-80' : v.id === 'overdue' && n ? 'font-semibold text-late' : '')}>{n}</span>
+                className={cn('inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm transition-colors', view === v.id ? 'bg-card font-medium text-ink shadow-rest' : 'text-mute hover:text-ink')}>
+                {v.label}<span className={cn('num', view === v.id ? 'text-mute' : v.id === 'overdue' && n ? 'text-late' : '')}>{n}</span>
               </button>
             )
           })}
@@ -90,7 +90,7 @@ export function ProjectTasks() {
           )}
           <NewButton onClick={() => setForm({ projectId: '' })} disabled={!editable} why="Needs the projects.edit permission">New task</NewButton>
         </span>
-      </Toolbar>
+      </div>
       <div className="surface overflow-x-auto !p-0">
         <table className="w-full border-collapse">
           <caption className="sr-only">Open tasks by project</caption>
@@ -98,9 +98,9 @@ export function ProjectTasks() {
           {sections.flatMap(({ prefix, meaning, list }) => [
             // A divider for each project ID prefix, with what it stands for.
             <tbody key={`div-${prefix}`}>
-              <tr className="border-t border-line bg-side">
-                <th scope="rowgroup" colSpan={COLS} className="px-3 py-1 text-left text-xs font-medium text-mute">
-                  <span className="num font-semibold text-ink">{prefix}</span> · {meaning} <span className="num ml-2">{list.length} project{s(list.length)}</span>
+              <tr className="border-t border-line">
+                <th scope="rowgroup" colSpan={COLS} className="px-5 pb-3 pt-8 text-left text-sm font-normal text-mute">
+                  <span className="num font-semibold text-ink">{prefix}</span> <span className="ml-1">{meaning}</span> <span className="num ml-3">{list.length} project{s(list.length)}</span>
                 </th>
               </tr>
             </tbody>,
@@ -110,7 +110,7 @@ export function ProjectTasks() {
               <tbody key={g.p.id} className="border-t border-line">
                 <Header g={g} open={open} toggle={() => toggle(g.p.id)} add={editable ? () => setForm({ projectId: g.p.id }) : undefined} />
                 {open && (g.rows.length ? <TaskRows nodes={g.rows} act={act} mark={q} unfold={narrowed} /> : (
-                  <tr><td colSpan={COLS} className="px-6 py-4 text-sm text-mute">
+                  <tr><td colSpan={COLS} className="px-12 py-5 text-sm text-mute">
                     {g.s.total ? 'Every task here is done.' : 'No tasks yet.'}
                     {editable && !g.s.total && <button type="button" onClick={() => setForm({ projectId: g.p.id })} className="btn ml-3"><Plus size={15} aria-hidden />Add first task</button>}
                   </td></tr>
@@ -132,18 +132,21 @@ export function ProjectTasks() {
 function Header({ g, open, toggle, add }: { g: Shown; open: boolean; toggle: () => void; add?: () => void }) {
   const { p, s: x } = g
   return (
-    <tr className="bg-paper/70">
-      <th scope="rowgroup" colSpan={COLS} className="px-2 py-2 text-left font-normal sm:px-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button type="button" aria-expanded={open} onClick={toggle} className="flex min-w-0 items-center gap-2 rounded-box py-1 pr-2 text-left hover:text-ink">
-            {open ? <ChevronDown size={16} aria-hidden className="shrink-0 text-mute" /> : <ChevronRight size={16} aria-hidden className="shrink-0 text-mute" />}
-            {open ? <FolderOpen size={16} aria-hidden className="shrink-0 text-mute" /> : <Folder size={16} aria-hidden className="shrink-0 text-mute" />}
-            <span className="min-w-0"><span className="font-semibold">{p.name}</span> <span className="num text-xs text-mute">{p.woNumber}</span></span>
+    <tr className={cn(open && 'bg-paper/50')}>
+      <th scope="rowgroup" colSpan={COLS} className="px-3 py-4 text-left font-normal sm:px-5">
+        <div className="flex items-start gap-3">
+          <button type="button" aria-expanded={open} onClick={toggle} className="flex min-w-0 flex-1 items-start gap-3 rounded-box text-left">
+            <span className="flex h-6 shrink-0 items-center gap-2 text-mute">{open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}{open ? <FolderOpen size={16} aria-hidden /> : <Folder size={16} aria-hidden />}</span>
+            <span className="min-w-0">
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1"><span className="text-base font-semibold">{p.name}</span><HealthLabel h={x.health} /></span>
+              <span className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-mute">
+                <span className="num">{p.woNumber}</span><span aria-hidden>·</span>
+                <span>Project due <span className="num text-ink">{x.due ? day(x.due) : 'not set'}</span></span><span aria-hidden>·</span>
+                <span className="num">{g.rows.length} open task{s(g.rows.length)}{x.overdue > 0 && <span className="font-medium text-late">, {x.overdue} overdue</span>}</span>
+              </span>
+            </span>
           </button>
-          <HealthLabel h={x.health} />
-          <span className="text-xs text-mute">Project due <span className="num font-medium text-ink">{x.due ? day(x.due) : 'not set'}</span></span>
-          <span className="num text-xs text-mute">{g.rows.length} open task{s(g.rows.length)}{x.overdue > 0 && <span className="font-medium text-late"> · {x.overdue} overdue</span>}</span>
-          {add && <button type="button" onClick={add} aria-label={`Add task to ${p.name}`} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs text-mute hover:bg-side hover:text-ink"><Plus size={13} aria-hidden />Add task</button>}
+          {add && <button type="button" onClick={add} aria-label={`Add task to ${p.name}`} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm text-mute hover:bg-side hover:text-ink"><Plus size={14} aria-hidden /><span className="max-sm:sr-only">Add task</span></button>}
         </div>
       </th>
     </tr>

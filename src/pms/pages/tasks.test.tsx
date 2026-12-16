@@ -47,26 +47,26 @@ it('groups open work by project, most urgent first, with only the first group op
   const names = groups().map((g) => g.querySelector('th')!.textContent!)
   expect(names).toHaveLength(2)
   // Both are at risk; the nearer project deadline comes first.
-  expect(names[0]).toMatch(/Bag Filter Controls.*WOS-0826-002.*At risk.*Project due.*Nov 19, 2026.*open/)
-  expect(names[1]).toMatch(/Grid Tie Study.*WOS-0826-003.*At risk.*Project due.*Dec 11, 2026.*open.*overdue/)
+  expect(names[0]).toMatch(/Bag Filter Controls.*At risk.*WOS-0826-002.*Project due.*Nov 19, 2026.*open/)
+  expect(names[1]).toMatch(/Grid Tie Study.*At risk.*WOS-0826-003.*Project due.*Dec 11, 2026.*open.*overdue/)
   expect(isOpen('Bag Filter Controls')).toBe(true)
   expect(isOpen('Grid Tie Study')).toBe(false)
   expect(rows('Grid Tie Study')).toEqual([])
   expect(rows('Bag Filter Controls')[0]).toMatch(/Submit safety plan.*Sep 24, 2026.*Due tomorrow/)
   // Both demo projects are WOS work orders, so one divider says what WOS means.
-  expect(dividers()).toEqual([expect.stringMatching(/WOS · Services.*2 projects/)])
+  expect(dividers()).toEqual([expect.stringMatching(/WOS Services.*2 projects/)])
   expect(root.textContent).not.toContain('Internal ERP Rollout')
 })
 
 it('reads project, then task, then subtask: subtasks fold under their task and count as they are done', async () => {
   expect($('thead')!.textContent).toMatch(/Project.*Task.*Subtask/)
-  expect(rows('Bag Filter Controls').some((r) => r.includes('2 of 3 done'))).toBe(true)
+  expect(rows('Bag Filter Controls').some((r) => r.includes('2 of 3 subtasks done'))).toBe(true)
   expect(rows('Bag Filter Controls').some((r) => r.includes('Brief crew on site rules'))).toBe(false)
   await click(button('Show subtasks of Mobilize crew'))
   const all = rows('Bag Filter Controls')
   expect(all.findIndex((r) => r.includes('Brief crew on site rules'))).toBeGreaterThan(all.findIndex((r) => r.includes('Mobilize crew')))
   await click(button('Mark Brief crew on site rules done'))
-  expect(rows('Bag Filter Controls').some((r) => r.includes('3 of 3 done'))).toBe(true)
+  expect(rows('Bag Filter Controls').some((r) => r.includes('3 of 3 subtasks done'))).toBe(true)
 })
 
 it('finds a task by name, opening its group with only the match, marked', async () => {
@@ -110,7 +110,7 @@ it('narrows to overdue work with one click, opening every group that has some', 
 it('finds the empty project by prefix and adds its first task there', async () => {
   await type(box(), 'eia')
   expect(header('Internal ERP Rollout')?.textContent).toContain('No tasks')
-  expect(dividers()).toEqual([expect.stringMatching(/EIA · Internal.*1 project/)])
+  expect(dividers()).toEqual([expect.stringMatching(/EIA Internal.*1 project/)])
   await click(button('Add first task'))
   expect(root.querySelector('dialog[open] button[role=combobox]')!.textContent).toContain('Internal ERP Rollout')
   await fillForm('Map current processes')
