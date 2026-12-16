@@ -56,8 +56,13 @@ it('groups open work by project, most urgent first, with only the first group op
   expect(root.textContent).not.toContain('Internal ERP Rollout')
 })
 
-it('shows subtasks under their parent and counts them as they are done', async () => {
+it('reads project, then task, then subtask: subtasks fold under their task and count as they are done', async () => {
+  expect($('thead')!.textContent).toMatch(/Project.*Task.*Subtask/)
   expect(rows('Bag Filter Controls').some((r) => r.includes('2 of 3 done'))).toBe(true)
+  expect(rows('Bag Filter Controls').some((r) => r.includes('Brief crew on site rules'))).toBe(false)
+  await click(button('Show subtasks of Mobilize crew'))
+  const all = rows('Bag Filter Controls')
+  expect(all.findIndex((r) => r.includes('Brief crew on site rules'))).toBeGreaterThan(all.findIndex((r) => r.includes('Mobilize crew')))
   await click(button('Mark Brief crew on site rules done'))
   expect(rows('Bag Filter Controls').some((r) => r.includes('3 of 3 done'))).toBe(true)
 })

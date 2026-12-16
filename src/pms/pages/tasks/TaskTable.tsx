@@ -19,7 +19,7 @@ export function TaskHead() {
   return (
     <thead className="table-head">
       <tr>
-        <th scope="col" className="th">Task</th>
+        <th scope="col" className="th">Project <span aria-hidden>›</span> Task <span aria-hidden>›</span> Subtask</th>
         <th scope="col" className="th max-lg:hidden">Assignee</th>
         <th scope="col" className="th">Task due</th>
         <th scope="col" className="th max-sm:hidden">Status</th>
@@ -30,18 +30,19 @@ export function TaskHead() {
 }
 
 /**
- * Tasks with their subtasks underneath, every parent open to start. An overdue subtask shows on its parent's row, so
- * closing the parent never hides it. On a phone the name, due date and status stay; the rest is in the row menu.
+ * The task and subtask levels under a project. Subtasks start folded so the tasks read as one clean level; the task row
+ * says how many are done and whether any is overdue. A search or a view opens them, so a matching subtask is never hidden.
+ * On a phone the name, due date and status stay; the rest is in the row menu.
  */
-export function TaskRows({ nodes, act, mark = '' }: { nodes: Node[]; act: RowAct; mark?: string }) {
+export function TaskRows({ nodes, act, mark = '', unfold = false }: { nodes: Node[]; act: RowAct; mark?: string; unfold?: boolean }) {
   const { can } = useSession()
   const editable = can('projects.edit')
-  const [shut, setShut] = useState<Set<string>>(new Set())
-  const toggle = (id: string) => setShut((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const [flipped, setFlipped] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => setFlipped((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   return (
     <>
       {nodes.map(({ task, subs }) => {
-        const open = !shut.has(task.id)
+        const open = unfold !== flipped.has(task.id)
         const c = subtaskCount(subs)
         const late = subs.filter((s) => isOverdue(s)).length
         return (
@@ -51,7 +52,7 @@ export function TaskRows({ nodes, act, mark = '' }: { nodes: Node[]; act: RowAct
                 <button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} subtasks of ${task.name}`} onClick={() => toggle(task.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-mute hover:bg-side hover:text-ink">
                   {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </button>
-              ) : <span className="size-7 shrink-0 max-sm:hidden" />}
+              ) : <span className="size-7 shrink-0" />}
               note={subs.length ? <><span className={cn('num', c.done === c.total && 'text-good')}>{c.done} of {c.total} done</span>{late > 0 && <span className="font-medium text-late"> · {late} subtask{late === 1 ? '' : 's'} overdue</span>}</> : undefined} />
             {open && subs.map((s) => <Row key={s.id} t={s} act={act} editable={editable} mark={mark} sub />)}
           </Fragment>
@@ -79,10 +80,14 @@ function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: R
     { label: `Delete ${sub ? 'subtask' : 'task'}`, icon: Trash2, onSelect: () => act.remove(t), danger: true },
   ]
   return (
-    <tr className={cn('border-t border-line', sub && 'bg-paper/60')}>
-      <td className="td !py-2 max-sm:!px-1">
-        <div className={cn('flex min-w-0 items-start gap-1 pl-3 sm:pl-6', sub && 'pl-8 sm:pl-14')}>
-          {!sub && lead}
+    <tr className={cn('border-t border-line/60', sub && 'bg-paper/40')}>
+      <td className="td !py-0 max-sm:!px-1">
+        {/* Guide lines: one for the project a row sits in, and one more for the task a subtask sits under. */}
+        <div className="flex min-w-0 items-stretch">
+          <span aria-hidden className="ml-3 w-4 shrink-0 border-l border-line sm:ml-4 sm:w-6" />
+          {sub && <span aria-hidden className="ml-3 w-4 shrink-0 border-l border-line sm:w-6" />}
+          <div className="flex min-w-0 flex-1 items-start gap-1 py-2">
+          {sub ? <span aria-hidden className="size-7 shrink-0 max-sm:hidden" /> : lead}
           {editable && (
             <button type="button" aria-label={done ? `Reopen ${t.name}` : `Mark ${t.name} done`} title={done ? 'Reopen' : 'Mark done'} onClick={() => moveTask(t, done ? 'In Progress' : 'Completed')}
               className={cn('grid size-7 shrink-0 place-items-center rounded-full hover:bg-side', done ? 'text-good' : 'text-silver hover:text-ink')}>
@@ -93,6 +98,7 @@ function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: R
             <p className={cn('break-words', sub ? 'text-sm' : 'font-medium', done && 'text-mute')}><Marked text={t.name} mark={mark} /></p>
             {(note || t.description) && <p className="text-xs text-mute">{note}{note && t.description && ' · '}{t.description}</p>}
             <p className="text-xs text-mute lg:hidden"><Marked text={nameOf.emp(db, t.assigneeId)} mark={mark} /></p>
+          </div>
           </div>
         </div>
       </td>

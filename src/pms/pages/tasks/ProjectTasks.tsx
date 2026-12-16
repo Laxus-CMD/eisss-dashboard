@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderOpen, Folder, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { cn } from '../../../lib'
 import type { Project, Task } from '../../model'
@@ -94,7 +94,7 @@ export function ProjectTasks() {
             return (
               <tbody key={g.p.id} className="border-t border-line first-of-type:border-0">
                 <Header g={g} open={open} toggle={() => toggle(g.p.id)} add={editable ? () => setForm({ projectId: g.p.id }) : undefined} />
-                {open && (g.rows.length ? <TaskRows nodes={g.rows} act={act} mark={q} /> : (
+                {open && (g.rows.length ? <TaskRows nodes={g.rows} act={act} mark={q} unfold={narrowed} /> : (
                   <tr><td colSpan={COLS} className="px-6 py-4 text-sm text-mute">
                     {g.s.total ? 'Every task here is done.' : 'No tasks yet.'}
                     {editable && !g.s.total && <button type="button" onClick={() => setForm({ projectId: g.p.id })} className="btn ml-3"><Plus size={15} aria-hidden />Add first task</button>}
@@ -122,11 +122,12 @@ function Header({ g, open, toggle, add }: { g: Shown; open: boolean; toggle: () 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <button type="button" aria-expanded={open} onClick={toggle} className="flex min-w-0 items-center gap-2 rounded-box py-1 pr-2 text-left hover:text-ink">
             {open ? <ChevronDown size={16} aria-hidden className="shrink-0 text-mute" /> : <ChevronRight size={16} aria-hidden className="shrink-0 text-mute" />}
+            {open ? <FolderOpen size={16} aria-hidden className="shrink-0 text-mute" /> : <Folder size={16} aria-hidden className="shrink-0 text-mute" />}
             <span className="min-w-0"><span className="font-semibold">{p.name}</span> <span className="num text-xs text-mute">{p.woNumber}</span></span>
           </button>
           <HealthLabel h={x.health} />
           <span className="text-xs text-mute">Project due <span className="num font-medium text-ink">{x.due ? day(x.due) : 'not set'}</span></span>
-          <span className="num text-xs text-mute">{x.open} open{x.overdue > 0 && <span className="font-medium text-late"> · {x.overdue} overdue</span>}</span>
+          <span className="num text-xs text-mute">{g.rows.length} open task{s(g.rows.length)}{x.overdue > 0 && <span className="font-medium text-late"> · {x.overdue} overdue</span>}</span>
           {add && <button type="button" onClick={add} aria-label={`Add task to ${p.name}`} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs text-mute hover:bg-side hover:text-ink"><Plus size={13} aria-hidden />Add task</button>}
         </div>
       </th>
