@@ -16,6 +16,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - Milestones and Billing follows the live Project Milestones page: pick a project to see its value, invoiced, collected and outstanding amounts, then each milestone with its invoices. Milestones can be edited, and deleted while they have no invoices. Below it, receivables aging for all projects groups unpaid balances by days past due, with a priority and next step for each group, and lists the invoices and customers to chase first. Project Managers can now add and edit milestones. Saved data moves to version 3 to pick this up. (#20) (38f1c44)
 - dashboard: Sales, profit, activity and a widget board (#21) (a710c0d)
 - ui: Add motion to pages, cards, figures and charts (#23) (81fd0b0)
+- projects: Edit priority, status and manager from the list and show each schedule (#24) (a621267)
 
 ### Changed
 
