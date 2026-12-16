@@ -1,5 +1,6 @@
 // The invented records the app starts with. The same ones every time.
 import { TODAY, type Classification, type Priority, type ProjectStatus, type PaymentTerms, type LeadUnit, type CapOp, WO_PREFIX, PRIORITIES, type PaymentMethod, type BudgetGroup, type Category, type WoAccount, type Account, type CostCenter, type Customer, type Employee, type Vendor, type Item, type BudgetLine, type Phase, type Project, type CostLine, type CostEntry, type TaskStatus, type Task, type PersonalTask, type Step, type DocLine, type DocStatus, type PurchaseRequest, type PurchaseOrder, type PaymentRequest, type LiqStatus, type LiqLine, type Liquidation, type Payment, type Invoice, type Milestone, type MaterialRequest, type Usage, type Role, type User, type Audit, type Settings, seeded, addDays } from './model'
+import { TASK_NOTES } from './sampleNotes'
 
 const round = (n: number, step = 1000) => Math.round(n / step) * step
 const DAY = 86_400_000
@@ -234,6 +235,7 @@ export function sampleData() {
   ;[['Confirm delivery date with vendor', -2, 'In Progress'], ['Review cost entries for September', 1, 'Not Started'], ['Update phase dates', 0, 'Not Started'], ['Send progress report to customer', 4, 'Not Started'], ['Close out punch list', -6, 'Completed']].forEach(([name, d, status], k) => {
     tasks.push({ id: id('tsk'), projectId: mine[k % mine.length]!.id, name: name as string, description: '', status: status as TaskStatus, assigneeId: me.id, due: addDays(TODAY, d as number), completedOn: status === 'Completed' ? addDays(TODAY, -5) : '', priority: k === 0 ? 'High' : 'Medium' })
   })
+  for (const t of tasks) t.description ||= TASK_NOTES[t.name] ?? ''
   const personal: PersonalTask[] = [{ id: id('pt'), userId: userOf('Marco'), text: 'Call the site about scaffolding', done: false }, { id: id('pt'), userId: userOf('Marco'), text: 'Renew safety training', done: true }]
 
   // Procurement and finance documents.

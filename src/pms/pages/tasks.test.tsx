@@ -53,6 +53,8 @@ it('groups open work by project, most urgent first, with only the first group op
   expect(isOpen('Grid Tie Study')).toBe(false)
   expect(rows('Grid Tie Study')).toEqual([])
   expect(rows('Bag Filter Controls')[0]).toMatch(/Submit safety plan.*Sep 24.*Due tomorrow/)
+  // Each task says in one line what it means on site.
+  expect(rows('Bag Filter Controls')[0]).toContain('Send the site safety plan and risk assessment to the customer.')
   // Both demo projects are WOS work orders, so one divider says what WOS means.
   expect(dividers()).toEqual([expect.stringMatching(/WOS Services.*2 projects/)])
   expect(root.textContent).not.toContain('Internal ERP Rollout')
@@ -150,7 +152,10 @@ it('changes status from a small menu', async () => {
   expect(choices.map((c) => c.textContent)).toEqual(['Not Started', 'In Progress', 'Completed'])
   expect(choices[0]!.getAttribute('aria-checked')).toBe('true')
   await click(choices[1])
-  expect(button('Status of Submit safety plan: In Progress. Change')).not.toBeNull()
+  const changed = button('Status of Submit safety plan: In Progress. Change')
+  expect(changed).not.toBeNull()
+  // The new status gives a small pop so the change is seen.
+  expect(changed!.querySelector('.pop')).not.toBeNull()
 })
 
 it('shows task completion above the tabs, holds still while finding, and follows status changes', async () => {

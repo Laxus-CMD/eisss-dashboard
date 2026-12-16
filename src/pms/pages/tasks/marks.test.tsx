@@ -28,7 +28,7 @@ it('tags a due date by how close it is, and says it in full', () => {
 it('puts the worst open work first in the strip and counts it', () => {
   const d = html(<OpenStrip tasks={[task('2026-12-01', 'Not Started', 'a'), task('2026-12-01', 'In Progress', 'b'), task('2026-09-20', 'In Progress', 'c'), task('2026-09-01', 'Completed', 'd')]} />)
   expect(said(d)).toBe('3 open: 1 overdue, 1 in progress, 1 not started')
-  expect([...d.querySelectorAll('[aria-hidden] > span')].map((x) => x.className.match(/bg-[\w/-]+/)![0])).toEqual(['bg-late', 'bg-info', 'bg-silver/60'])
+  expect([...d.querySelectorAll('[aria-hidden] > span')].map((x) => x.className.match(/bg-[\w/-]+/)![0])).toEqual(['bg-late/70', 'bg-info/50', 'bg-silver/40'])
   expect(html(<OpenStrip tasks={[task('2026-09-01', 'Completed')]} />).textContent).toBe('All done')
 })
 

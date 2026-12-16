@@ -1,11 +1,11 @@
 import { CalendarDays, Check, ChevronDown, ChevronRight, Circle, CircleCheck, ListPlus, Pencil, Trash2 } from 'lucide-react'
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '../../../lib'
 import { TASK_STATUSES, type Task } from '../../model'
 import { nameOf, useSession } from '../../store'
 import { Avatar } from '../../../components/Avatar'
 import { day } from '../../ui'
-import { Countdown, shortDate, SubBar } from './Marks'
+import { Countdown, shortDate, SubBar, useBump } from './Marks'
 import Menu from '../../../components/Menu'
 import { moveTask, setDue } from './actions'
 
@@ -42,18 +42,18 @@ export function TaskRows({ nodes, act, mark = '', unfold = false }: { nodes: Nod
   const toggle = (id: string) => setFlipped((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   return (
     <>
-      {nodes.map(({ task, subs }) => {
+      {nodes.map(({ task, subs }, i) => {
         const open = unfold !== flipped.has(task.id)
         return (
           <Fragment key={task.id}>
-            <Row t={task} act={act} editable={editable} mark={mark}
+            <Row t={task} act={act} editable={editable} mark={mark} i={i}
               lead={subs.length ? (
-                <button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} subtasks of ${task.name}`} onClick={() => toggle(task.id)} className="grid size-9 shrink-0 place-items-center rounded-full text-mute hover:bg-side hover:text-ink">
-                  {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                <button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} subtasks of ${task.name}`} onClick={() => toggle(task.id)} className="grid size-9 shrink-0 place-items-center rounded-full text-mute transition hover:bg-side hover:text-ink active:scale-90">
+                  <ChevronRight size={15} className={cn('transition-transform duration-200', open && 'rotate-90')} />
                 </button>
               ) : <span className="size-9 shrink-0" />}
               note={subs.length ? <SubBar subs={subs} /> : undefined} />
-            {open && subs.map((s) => <Row key={s.id} t={s} act={act} editable={editable} mark={mark} sub />)}
+            {open && subs.map((s, k) => <Row key={s.id} t={s} act={act} editable={editable} mark={mark} sub i={k} />)}
           </Fragment>
         )
       })}
@@ -75,16 +75,17 @@ function Marked({ text, mark }: { text: string; mark: string }) {
   return <>{text.slice(0, i)}<mark className="rounded-mark bg-soon-bg text-ink">{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>
 }
 
-function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: RowAct; editable: boolean; sub?: boolean; lead?: ReactNode; note?: ReactNode; mark?: string }) {
+function Row({ t, act, editable, sub, lead, note, mark = '', i = 0 }: { t: Task; act: RowAct; editable: boolean; sub?: boolean; lead?: ReactNode; note?: ReactNode; mark?: string; i?: number }) {
   const { db } = useSession()
   const done = t.status === 'Completed'
+  const flipped = useBump(done)
   const items = [
     ...(sub ? [] : [{ label: 'Add subtask', icon: ListPlus, onSelect: () => act.addSub(t) }]),
     { label: `Edit ${sub ? 'subtask' : 'task'}`, icon: Pencil, onSelect: () => act.edit(t) },
     { label: `Delete ${sub ? 'subtask' : 'task'}`, icon: Trash2, onSelect: () => act.remove(t), danger: true },
   ]
   return (
-    <tr className={cn('border-t border-line/60 align-top', sub && 'bg-paper/30')}>
+    <tr className={cn('task-in border-t border-line/60 align-top transition-colors hover:bg-paper/40', sub && 'bg-paper/30')} style={{ '--i': Math.min(i, 10) } as CSSProperties}>
       <td className="td !py-0 max-sm:!px-1">
         {/* Guide lines: one for the project a row sits in, and one more for the task a subtask sits under. */}
         <div className="flex min-w-0 items-stretch">
@@ -94,12 +95,12 @@ function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: R
           {sub ? null : lead}
           {editable && (
             <button type="button" aria-label={done ? `Reopen ${t.name}` : `Mark ${t.name} done`} title={done ? 'Reopen' : 'Mark done'} onClick={() => moveTask(t, done ? 'In Progress' : 'Completed')}
-              className={cn('grid size-9 shrink-0 place-items-center rounded-full hover:bg-side', done ? 'text-good' : 'text-silver hover:text-ink')}>
-              {done ? <CircleCheck size={sub ? 17 : 19} /> : <Circle size={sub ? 17 : 19} />}
+              className={cn('grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-side active:scale-90', done ? 'text-good' : 'text-silver hover:text-ink')}>
+              <span key={flipped} className={cn('grid', flipped > 0 && 'pop')}>{done ? <CircleCheck size={sub ? 17 : 19} /> : <Circle size={sub ? 17 : 19} />}</span>
             </button>
           )}
           <div className="min-w-0 pt-1">
-            <p className={cn('break-words', sub ? 'text-sm' : 'text-base font-medium', done && 'text-mute')}><Marked text={t.name} mark={mark} /></p>
+            <p className={cn('break-words transition-colors', sub ? 'text-sm' : 'text-base font-medium', done && 'text-mute')}><span className={cn(done && 'strike')}><Marked text={t.name} mark={mark} /></span></p>
             {t.description && <p title={t.description} className="mt-1 truncate text-sm text-mute">{t.description}</p>}
             {note}
             <span className="mt-2 flex items-center gap-2 text-xs text-mute lg:hidden"><Who name={nameOf.emp(db, t.assigneeId)} mark={mark} small />{nameOf.emp(db, t.assigneeId)}</span>
@@ -129,7 +130,8 @@ function Row({ t, act, editable, sub, lead, note, mark = '' }: { t: Task; act: R
  */
 function DueCell({ t, editable, children }: { t: Task; editable: boolean; children: ReactNode }) {
   const [editing, setEditing] = useState(false)
-  const date = <span className={cn('num text-sm', !t.due && 'text-mute')}>{t.due ? shortDate(t.due) : 'None'}</span>
+  const moved = useBump(t.due)
+  const date = <span key={moved} className={cn('num inline-block text-sm', !t.due && 'text-mute', moved > 0 && 'pop')}>{t.due ? shortDate(t.due) : 'None'}</span>
   if (!editable) return <span className="flex items-center gap-2">{date}{children}</span>
   if (editing) {
     const done = (v: string) => { setEditing(false); if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '2000-01-01') setDue(t, v) }
@@ -149,14 +151,16 @@ function DueCell({ t, editable, children }: { t: Task; editable: boolean; childr
 }
 
 const MARK: Record<Task['status'], string> = { 'Not Started': 'border-2 border-silver', 'In Progress': 'border-2 border-info bg-info/30', Completed: 'bg-good' }
-const PILL: Record<Task['status'], string> = { 'Not Started': 'bg-side text-mute', 'In Progress': 'bg-info-bg text-info', Completed: 'bg-good-bg text-good' }
-const Status = ({ s, pill }: { s: Task['status']; pill?: boolean }) => <span className={cn('inline-flex items-center gap-2 whitespace-nowrap text-sm', pill && cn('rounded-full px-3 text-xs font-medium leading-6', PILL[s]))}><span aria-hidden className={cn('size-2 shrink-0 rounded-full', MARK[s])} />{s}</span>
+// One quiet pill for every status. The dot alone carries the color.
+const Status = ({ s, pill }: { s: Task['status']; pill?: boolean }) => <span className={cn('inline-flex items-center gap-2 whitespace-nowrap text-sm', pill && 'rounded-full bg-side px-3 text-xs font-medium leading-6', pill && s === 'Not Started' && 'text-mute')}><span aria-hidden className={cn('size-2 shrink-0 rounded-full', MARK[s])} />{s}</span>
 
 /** The status, changed from a small menu of the three steps. */
 function StatusCell({ t, editable }: { t: Task; editable: boolean }) {
-  if (!editable) return <Status s={t.status} pill />
+  const changed = useBump(t.status)
+  const face = <span key={changed} className={cn('inline-flex', changed > 0 && 'pop')}><Status s={t.status} pill /></span>
+  if (!editable) return face
   return (
-    <Menu left label={`Status of ${t.name}: ${t.status}. Change`} trigger={<span className="group inline-flex items-center gap-1 rounded-full"><Status s={t.status} pill /><ChevronDown size={13} aria-hidden className="text-mute opacity-0 transition-opacity group-hover:opacity-100" /></span>}
+    <Menu left label={`Status of ${t.name}: ${t.status}. Change`} trigger={<span className="group inline-flex items-center gap-1 rounded-full transition active:scale-95">{face}<ChevronDown size={13} aria-hidden className="text-mute opacity-0 transition-opacity group-hover:opacity-100" /></span>}
       items={TASK_STATUSES.map((st) => ({ label: st, current: st === t.status, onSelect: () => moveTask(t, st), content: <span className="flex flex-1 items-center justify-between gap-3"><Status s={st} />{st === t.status && <Check size={14} aria-hidden className="text-mute" />}</span> }))} />
   )
 }

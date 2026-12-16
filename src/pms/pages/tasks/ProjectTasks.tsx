@@ -1,6 +1,8 @@
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, FolderOpen, Plus } from 'lucide-react'
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, FolderOpen, Plus } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib'
+import { useSlider } from '../../../components/slider'
+import './tasks.css'
 import type { Project, Task } from '../../model'
 import { nameOf, useSession } from '../../store'
 import { byUrgency, completion, inView, keepMatching, matchProject, matchTask, PREFIXES, projectSummary, taskQueue, VIEWS, type QueueItem, type ScheduleHealth, type View } from '../../tasks'
@@ -60,6 +62,8 @@ export function ProjectTasks() {
   // The group that opens by itself stays the same while its work changes, so editing a date never shuts it. It moves
   // on only when that project leaves the list.
   const first = useRef('')
+  const pills = useRef<HTMLDivElement>(null)
+  const pill = useSlider('tasks:views', pills, view)
   if (!narrowed && !shown.some((g) => g.p.id === first.current)) first.current = shown[0]?.p.id ?? ''
   const expanded = touched ?? new Set(narrowed ? shown.map((g) => g.p.id) : first.current ? [first.current] : [])
   const toggle = (id: string) => { const n = new Set(expanded); if (n.has(id)) n.delete(id); else n.add(id); setTouched(n) }
@@ -75,12 +79,13 @@ export function ProjectTasks() {
       <PageHead title="Tasks" lead={<Progress c={progress} onOverdue={() => setView('overdue')} />} count={narrowed ? `${found} match${found === 1 ? '' : 'es'} in ${shown.length} project${s(shown.length)}` : `${openTasks.length} open tasks across ${shown.length} projects`} />
       <div className="no-print mb-6 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Find value={query} onChange={setQuery} />
-        <div role="group" aria-label="Views" className="flex flex-wrap gap-1 rounded-full bg-side p-1">
+        <div ref={pills} role="group" aria-label="Views" className="relative flex flex-wrap gap-1 rounded-full bg-side p-1">
+          <span aria-hidden className="pointer-events-none absolute inset-y-1 rounded-full bg-card shadow-rest transition-[left,width] duration-300" style={pill} />
           {VIEWS.map((v) => {
             const n = openTasks.filter((t) => inView(t, v.id, me)).length
             return (
               <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)}
-                className={cn('inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm transition-colors', view === v.id ? 'bg-card font-medium text-ink shadow-rest' : 'text-mute hover:text-ink')}>
+                className={cn('relative inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm transition active:scale-95', view === v.id ? 'font-medium text-ink' : 'text-mute hover:text-ink')}>
                 {v.label}<span className={cn('num', view === v.id ? 'text-mute' : v.id === 'overdue' && n ? 'text-late' : '')}>{n}</span>
               </button>
             )
@@ -88,7 +93,7 @@ export function ProjectTasks() {
         </div>
         <span className="ml-auto flex items-center gap-2">
           {shown.length > 1 && (
-            <button type="button" onClick={() => setTouched(allOpen ? new Set() : new Set(shown.map((g) => g.p.id)))} className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm text-mute hover:bg-side hover:text-ink">
+            <button type="button" onClick={() => setTouched(allOpen ? new Set() : new Set(shown.map((g) => g.p.id)))} className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm text-mute transition hover:bg-side hover:text-ink active:scale-95">
             {allOpen ? <ChevronsDownUp size={13} aria-hidden /> : <ChevronsUpDown size={13} aria-hidden />}{allOpen ? 'Collapse all' : 'Expand all'}
           </button>
           )}
@@ -133,7 +138,8 @@ export function ProjectTasks() {
   )
 }
 
-const FOLDER: Record<ScheduleHealth, string> = { Overdue: 'text-late', 'At risk': 'text-soon', 'On track': 'text-good', Complete: 'text-good', 'No tasks': 'text-mute', 'No due dates': 'text-mute' }
+// Only trouble gets a color: a small dot on the folder. A project on track stays plain.
+const FLAG: Partial<Record<ScheduleHealth, string>> = { Overdue: 'bg-late', 'At risk': 'bg-soon' }
 
 /**
  * One project's line, read at a glance: the folder's color is its health, the strip is its open work by urgency, the
@@ -144,13 +150,16 @@ function Header({ g, open, toggle, add }: { g: Shown; open: boolean; toggle: () 
   const Icon = open ? FolderOpen : Folder
   const why = [x.health, ...x.reasons].join('. ')
   return (
-    <tr className={cn(open && 'bg-paper/50')}>
+    <tr className={cn('transition-colors hover:bg-paper/40', open && 'bg-paper/50')}>
       <th scope="rowgroup" colSpan={COLS} className="px-3 py-3 text-left font-normal sm:px-5">
         <div className="flex items-center gap-3 sm:gap-5">
           <button type="button" aria-expanded={open} onClick={toggle} className="flex min-w-0 flex-1 items-center gap-3 rounded-box text-left">
             <span className="flex shrink-0 items-center gap-2">
-              {open ? <ChevronDown size={16} aria-hidden className="text-mute" /> : <ChevronRight size={16} aria-hidden className="text-mute" />}
-              <Icon size={20} aria-hidden className={FOLDER[x.health]} fill="currentColor" fillOpacity={0.15} strokeWidth={1.75} />
+              <ChevronRight size={16} aria-hidden className={cn('text-mute transition-transform duration-200', open && 'rotate-90')} />
+              <span className="relative">
+                <Icon size={20} aria-hidden className={cn('transition-colors', open ? 'text-ink' : 'text-mute')} strokeWidth={1.75} />
+                {FLAG[x.health] && <span aria-hidden className={cn('absolute -right-1 -top-1 size-2 rounded-full ring-2 ring-card', FLAG[x.health])} />}
+              </span>
             </span>
             <span className="min-w-0">
               <span className="block truncate text-base font-semibold">{p.name}</span>
@@ -160,7 +169,7 @@ function Header({ g, open, toggle, add }: { g: Shown; open: boolean; toggle: () 
           </button>
           <span title={why} className="max-sm:hidden"><OpenStrip tasks={g.open.flatMap((n) => [n.task, ...n.subs])} /></span>
           <span className="flex w-28 shrink-0 justify-end"><DueChip due={x.due} /></span>
-          {add ? <button type="button" onClick={add} aria-label={`Add task to ${p.name}`} title="Add task" className="grid size-9 shrink-0 place-items-center rounded-full text-mute transition-colors hover:bg-side hover:text-ink"><Plus size={16} aria-hidden /></button> : <span className="size-9 shrink-0" />}
+          {add ? <button type="button" onClick={add} aria-label={`Add task to ${p.name}`} title="Add task" className="grid size-9 shrink-0 place-items-center rounded-full text-mute transition hover:bg-side hover:text-ink active:scale-90"><Plus size={16} aria-hidden /></button> : <span className="size-9 shrink-0" />}
         </div>
       </th>
     </tr>
