@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, PAYMENT_METHODS, type CostEntry, type CostLine, type PaymentMethod } from '../model'
 import { today } from '../clock'
-import { actualsByLine, downloadCsv, entryGross, nextNumber, peso, shortPeso, sum } from '../rules'
+import { actualsByLine, amountOf, downloadCsv, entryGross, nextNumber, peso, shortPeso, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, CsvButton, day, Dl, Empty, Field, NewButton, Note, PageHead, SearchBox, Section, Select, Sheet, Status, Table, Tabs, Tile, Toolbar, type Col, useDeepLink, IconBtn } from '../ui'
 import { axis, ChartTip, GRID } from './chartkit'
@@ -121,7 +121,7 @@ function NewEntry({ onClose }: { onClose: () => void }) {
   // Pending entries already hold part of the line.
   const pending = sum(db.entries.filter((x) => x.status === 'Pending' && x.budgetId === budgetId), entryGross)
   const remaining = budget ? budget.amount - (actuals.get(budget.id) ?? 0) - pending : 0
-  const total = sum(lines, (l) => Number(l.grossText) || 0)
+  const total = sum(lines, (l) => amountOf(l.grossText) || 0)
   const over = !!budget && total > remaining
   const eligible = db.projects.filter((p) => !p.archived && p.status !== 'Completed')
   const setLine = (i: number, change: Partial<(typeof lines)[number]>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...change } : l)))
@@ -135,8 +135,8 @@ function NewEntry({ onClose }: { onClose: () => void }) {
       else if (l.date < '2000-01-01' || l.date > addDays(today(), 365)) x[`l${i}.date`] = 'Date must be after 2000 and within a year from today.'
       if (!l.payee.trim()) x[`l${i}.payee`] = 'Payee is required.'
       if (!l.particulars.trim()) x[`l${i}.particulars`] = 'Particulars are required.'
-      const g = Number(l.grossText)
-      if (l.grossText.trim() === '' || isNaN(g)) x[`l${i}.gross`] = 'Enter a valid amount.'
+      const g = amountOf(l.grossText)
+      if (isNaN(g)) x[`l${i}.gross`] = 'Enter a valid amount.'
       else if (g <= 0) x[`l${i}.gross`] = 'Amount must be more than zero.'
     })
     if (over && note.trim().length < MIN_NOTE) x.note = `Explain the overrun in at least ${MIN_NOTE} characters.`
@@ -145,7 +145,7 @@ function NewEntry({ onClose }: { onClose: () => void }) {
     const id = uid('ce')
     const series = nextNumber(db, 'CE', db.entries.map((k) => k.number))
     const number = series.number
-    const final: CostLine[] = lines.map(({ grossText, vat, ...l }) => { const g = Number(grossText); const net = vat ? Math.round((g / 1.12) * 100) / 100 : g; return { ...l, gross: g, net, tax: Math.round((g - net) * 100) / 100 } })
+    const final: CostLine[] = lines.map(({ grossText, vat, ...l }) => { const g = amountOf(grossText); const net = vat ? Math.round((g / 1.12) * 100) / 100 : g; return { ...l, gross: g, net, tax: Math.round((g - net) * 100) / 100 } })
     commit({ action: 'create', type: 'Cost entry', refId: id, ref: number, old: null, new: { project: project!.woNumber, gross: total, approval_status: 'Pending', ...(over ? { explanation_over_budget: note.trim() } : {}) } }, (d) => {
       d.seq[series.key] = series.n
       d.entries.unshift({ id, number, projectId, budgetId, lines: final, status: 'Pending', submittedBy: user.id, submittedAt: today(), approvedBy: '', decidedAt: '', overBudgetNote: over ? note.trim() : '', cancelReason: '' })

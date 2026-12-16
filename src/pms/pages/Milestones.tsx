@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { addDays, PAYMENT_METHODS, type Invoice, type Milestone, type MilestoneStatus, type PaymentMethod } from '../model'
 import { today } from '../clock'
-import { invoiceStatus, paidOn, peso, sum } from '../rules'
+import { amountOf, invoiceStatus, paidOn, peso, spanErrors, sum } from '../rules'
 import { bucketById, bucketOf } from '../aging'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, day, Empty, Field, NewButton, Note, PageHead, Select, Sheet, Status, useDeepLink } from '../ui'
@@ -148,20 +148,21 @@ function MilestoneForm({ projectId, m, onClose }: { projectId: string; m?: Miles
     <MiniForm title={m ? `Edit ${m.name}` : 'New milestone'} onClose={onClose} onSave={() => {
       const x: Record<string, string> = {}
       if (!d.name.trim()) x.name = 'Name is required.'
-      if (!(Number(d.amount) > 0)) x.amount = 'Enter the amount due.'
-      else if (Number(d.amount) < billed - 0.005) x.amount = `${peso(billed, true)} is already invoiced, so the amount cannot be lower.`
+      const a = amountOf(d.amount)
+      if (!(a > 0)) x.amount = 'Enter the amount due.'
+      else if (a < billed - 0.005) x.amount = `${peso(billed, true)} is already invoiced, so the amount cannot be lower.`
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d.due)) x.due = 'Pick a due date.'
       setE(x)
       if (Object.keys(x).length) return
       if (m) {
-        const next = { name: d.name.trim(), description: d.description, amountDue: Number(d.amount), due: d.due }
+        const next = { name: d.name.trim(), description: d.description, amountDue: a, due: d.due }
         commit({ action: 'update', type: 'Milestone', refId: m.id, ref: next.name, old: { name: m.name, amount_due: m.amountDue, due: m.due }, new: { name: next.name, amount_due: next.amountDue, due: next.due } }, (db2) => { Object.assign(db2.milestones.find((k) => k.id === m.id)!, next) })
         toast('Milestone saved')
         onClose()
         return
       }
       const id = uid('ms')
-      commit({ action: 'create', type: 'Milestone', refId: id, ref: d.name, old: null, new: { name: d.name, amount_due: Number(d.amount) } }, (db2) => { db2.milestones.push({ id, projectId, name: d.name.trim(), description: d.description, amountDue: Number(d.amount), due: d.due, status: 'Pending', invoices: [] }) })
+      commit({ action: 'create', type: 'Milestone', refId: id, ref: d.name, old: null, new: { name: d.name, amount_due: a } }, (db2) => { db2.milestones.push({ id, projectId, name: d.name.trim(), description: d.description, amountDue: a, due: d.due, status: 'Pending', invoices: [] }) })
       toast('Milestone added')
       onClose()
     }}>
@@ -169,7 +170,7 @@ function MilestoneForm({ projectId, m, onClose }: { projectId: string; m?: Miles
       <Field label="Name" required error={e.name}>{(p) => <input {...p} value={d.name} onChange={(ev) => setD({ ...d, name: ev.target.value })} className="input" />}</Field>
       <Field label="Description">{(p) => <textarea {...p} rows={2} value={d.description} onChange={(ev) => setD({ ...d, description: ev.target.value })} className="input py-2" />}</Field>
       <Field label="Amount due" required error={e.amount}>{(p) => <input {...p} inputMode="decimal" value={d.amount} onChange={(ev) => setD({ ...d, amount: ev.target.value })} className="input num" />}</Field>
-      <Field label="Due date" error={e.due}>{(p) => <input {...p} type="date" value={d.due} onChange={(ev) => setD({ ...d, due: ev.target.value })} className="input" />}</Field>
+      <Field label="Due date" required error={e.due}>{(p) => <input {...p} type="date" value={d.due} onChange={(ev) => setD({ ...d, due: ev.target.value })} className="input" />}</Field>
     </MiniForm>
   )
 }
@@ -182,10 +183,10 @@ function InvoiceForm({ m, onClose }: { m: Milestone; onClose: () => void }) {
   const [e, setE] = useState<Record<string, string>>({})
   return (
     <MiniForm title={`Issue invoice · ${m.name}`} onClose={onClose} onSave={() => {
-      const x: Record<string, string> = {}
+      const x: Record<string, string> = spanErrors(['issued', 'Issue date', d.issued], ['due', 'Due date', d.due])
       if (!d.number.trim()) x.number = 'Invoice number is required.'
       else if (allNumbers.includes(d.number.trim().toLowerCase())) x.number = 'Another invoice has this number.'
-      const a = Number(d.amount)
+      const a = amountOf(d.amount)
       if (!(a > 0)) x.amount = 'Enter the invoice amount.'
       else if (a > left + 0.005) x.amount = `Only ${peso(left, true)} is left to bill on this milestone.`
       setE(x)
@@ -198,8 +199,8 @@ function InvoiceForm({ m, onClose }: { m: Milestone; onClose: () => void }) {
       <Field label="Invoice number" required error={e.number}>{(p) => <input {...p} value={d.number} onChange={(ev) => setD({ ...d, number: ev.target.value })} className="input" />}</Field>
       <Field label="Amount" required error={e.amount} hint={`Left to bill: ${peso(left, true)}`}>{(p) => <input {...p} inputMode="decimal" value={d.amount} onChange={(ev) => setD({ ...d, amount: ev.target.value })} className="input num" />}</Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Issued">{(p) => <input {...p} type="date" value={d.issued} onChange={(ev) => setD({ ...d, issued: ev.target.value })} className="input" />}</Field>
-        <Field label="Due">{(p) => <input {...p} type="date" value={d.due} onChange={(ev) => setD({ ...d, due: ev.target.value })} className="input" />}</Field>
+        <Field label="Issued" required error={e.issued}>{(p) => <input {...p} type="date" value={d.issued} onChange={(ev) => setD({ ...d, issued: ev.target.value })} className="input" />}</Field>
+        <Field label="Due" required error={e.due}>{(p) => <input {...p} type="date" value={d.due} onChange={(ev) => setD({ ...d, due: ev.target.value })} className="input" />}</Field>
       </div>
       <Field label="Status" hint="Without a stored status, the screen works it out from payments.">{(p) => <Picker {...p} value={d.stored} onChange={(ev) => setD({ ...d, stored: ev.target.value as Invoice['stored'] })} className="input"><option value="Sent">Sent</option><option value="Draft">Draft</option><option value="">From payments</option></Picker>}</Field>
     </MiniForm>
@@ -214,10 +215,11 @@ function PaymentForm({ m, inv, onClose }: { m: Milestone; inv: Invoice; onClose:
     <MiniForm title={`Log payment · ${inv.number}`} onClose={onClose} onSave={() => {
       const x: Record<string, string> = {}
       if (!d.reference.trim()) x.reference = 'Reference is required.'
-      const a = Number(d.amount)
+      const a = amountOf(d.amount)
       if (!(a > 0)) x.amount = 'Enter the amount paid.'
       else if (a > bal + 0.005) x.amount = `The balance is only ${peso(bal, true)}.`
-      if (d.date > today()) x.date = 'Payment date cannot be in the future.'
+      if (!d.date) x.date = 'Payment date is required.'
+      else if (d.date > today()) x.date = 'Payment date cannot be in the future.'
       if (inv.stored === 'Draft' || inv.stored === 'Cancelled') x.amount = 'Send the invoice before logging a payment on it.'
       setE(x)
       if (Object.keys(x).length) return
@@ -235,7 +237,7 @@ function PaymentForm({ m, inv, onClose }: { m: Milestone; inv: Invoice; onClose:
       <Field label="Reference" required error={e.reference}>{(p) => <input {...p} value={d.reference} onChange={(ev) => setD({ ...d, reference: ev.target.value })} className="input" />}</Field>
       <Field label="Amount paid" required error={e.amount} hint={`Balance: ${peso(bal, true)}`}>{(p) => <input {...p} inputMode="decimal" value={d.amount} onChange={(ev) => setD({ ...d, amount: ev.target.value })} className="input num" />}</Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Payment date" error={e.date}>{(p) => <input {...p} type="date" max={today()} value={d.date} onChange={(ev) => setD({ ...d, date: ev.target.value })} className="input" />}</Field>
+        <Field label="Payment date" required error={e.date}>{(p) => <input {...p} type="date" max={today()} value={d.date} onChange={(ev) => setD({ ...d, date: ev.target.value })} className="input" />}</Field>
         <Field label="Method">{(p) => <Picker {...p} value={d.method} onChange={(ev) => setD({ ...d, method: ev.target.value as PaymentMethod })} className="input">{PAYMENT_METHODS.map((x) => <option key={x}>{x}</option>)}</Picker>}</Field>
       </div>
       <Field label="Notes">{(p) => <input {...p} value={d.notes} onChange={(ev) => setD({ ...d, notes: ev.target.value })} className="input" />}</Field>

@@ -2,7 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { addDays, PAYMENT_METHODS, PAYMENT_TERMS, PRIORITIES, type Db, type DocLine, type PaymentMethod, type PaymentRequest, type PurchaseOrder, type PurchaseRequest } from '../../model'
 import { today } from '../../clock'
-import { docTotal, nextNumber, peso, poRoom, rfpFigures, SUBMIT_WHY, submitAllowed } from '../../rules'
+import { docTotal, nextNumber, peso, poRoom, rfpFigures, SUBMIT_WHY, submitAllowed, spanErrors } from '../../rules'
 import { commit, nameOf, toast, uid, useSession } from '../../store'
 import { Field, MoneyInput, Sheet, Tile, IconBtn } from '../../ui'
 import Picker from '../../../components/Picker'
@@ -52,7 +52,7 @@ export function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: st
     if (!d.projectId) x.projectId = 'Project is required.'
     if (!d.vendorId) x.vendorId = 'Vendor is required.'
     if (kind === 'pr' && !String(d.purpose).trim()) x.purpose = 'Purpose is required.'
-    if (kind === 'pr' && String(d.required) < String(d.requested)) x.required = 'Date required cannot be before the date requested.'
+    Object.assign(x, kind === 'pr' ? spanErrors(['requested', 'Date requested', String(d.requested)], ['required', 'Date required', String(d.required)]) : spanErrors(['issued', 'Issue date', String(d.issued)], ['delivery', 'Delivery date', String(d.delivery)]))
     if (!lines.length) x.lines = 'Add at least one item.'
     else if (lines.some((l) => !l.itemId || l.qty <= 0 || !l.costCenterId)) x.lines = 'Every item needs an item, a cost center and a quantity above zero.'
     const pr = kind === 'po' ? db.prs.find((k) => k.id === d.prId) : undefined
@@ -92,8 +92,8 @@ export function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: st
           <Field label="Vendor" required error={e.vendorId} hint={kind === 'po' ? 'From the linked PR.' : undefined}>{(p) => <Picker {...p} disabled={kind === 'po'} value={String(d.vendorId)} onChange={(ev) => set({ vendorId: ev.target.value })} className="input"><option value="">Select…</option>{db.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Picker>}</Field>
           {kind === 'pr' ? (
             <>
-              <Field label="Date requested">{(p) => <input {...p} type="date" value={String(d.requested)} onChange={(ev) => set({ requested: ev.target.value })} className="input" />}</Field>
-              <Field label="Date required" error={e.required}>{(p) => <input {...p} type="date" value={String(d.required)} onChange={(ev) => set({ required: ev.target.value })} className="input" />}</Field>
+              <Field label="Date requested" required error={e.requested}>{(p) => <input {...p} type="date" value={String(d.requested)} onChange={(ev) => set({ requested: ev.target.value })} className="input" />}</Field>
+              <Field label="Date required" required error={e.required}>{(p) => <input {...p} type="date" value={String(d.required)} onChange={(ev) => set({ required: ev.target.value })} className="input" />}</Field>
               <Field label="Priority">{(p) => <Picker {...p} value={String(d.priority)} onChange={(ev) => set({ priority: ev.target.value })} className="input">{PRIORITIES.map((x) => <option key={x}>{x}</option>)}</Picker>}</Field>
               <Field label="Currency">{(p) => <Picker {...p} value={String(d.currency)} onChange={(ev) => set({ currency: ev.target.value })} className="input"><option>PHP</option><option>USD</option></Picker>}</Field>
               <Field label="Purpose" required error={e.purpose} className="sm:col-span-2">{(p) => <textarea {...p} rows={2} value={String(d.purpose)} onChange={(ev) => set({ purpose: ev.target.value })} className="input py-2" />}</Field>
@@ -101,8 +101,8 @@ export function PurchaseForm({ kind, id, onClose }: { kind: 'pr' | 'po'; id?: st
             </>
           ) : (
             <>
-              <Field label="Issued">{(p) => <input {...p} type="date" value={String(d.issued)} onChange={(ev) => set({ issued: ev.target.value })} className="input" />}</Field>
-              <Field label="Delivery date">{(p) => <input {...p} type="date" value={String(d.delivery)} onChange={(ev) => set({ delivery: ev.target.value })} className="input" />}</Field>
+              <Field label="Issued" required error={e.issued}>{(p) => <input {...p} type="date" value={String(d.issued)} onChange={(ev) => set({ issued: ev.target.value })} className="input" />}</Field>
+              <Field label="Delivery date" required error={e.delivery}>{(p) => <input {...p} type="date" value={String(d.delivery)} onChange={(ev) => set({ delivery: ev.target.value })} className="input" />}</Field>
               <Field label="Terms">{(p) => <Picker {...p} value={String(d.terms)} onChange={(ev) => set({ terms: ev.target.value })} className="input">{PAYMENT_TERMS.map((x) => <option key={x}>{x}</option>)}</Picker>}</Field>
             </>
           )}
@@ -129,7 +129,7 @@ export function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
     if (!d.payee.trim()) x.payee = 'Payee is required.'
     if (!(d.invoiceAmount > 0)) x.invoiceAmount = 'Invoice amount must be more than zero.'
     else if (d.poId && d.invoiceAmount > poRoom(db, d.poId, id) + 0.005) x.invoiceAmount = `Only ${peso(poRoom(db, d.poId, id), true)} is left to request on this purchase order.`
-    if (d.due < d.requested) x.due = 'Due date cannot be before the request date.'
+    Object.assign(x, spanErrors(['requested', 'Request date', d.requested], ['due', 'Due date', d.due]))
     if (!d.description.trim()) x.description = 'Description is required.'
     setE(x)
     if (Object.keys(x).length) return
@@ -158,8 +158,8 @@ export function RfpForm({ id, onClose }: { id?: string; onClose: () => void }) {
         <Field label="Project" required error={e.projectId} hint={d.poId ? 'From the purchase order.' : undefined}>{(p) => <Picker {...p} disabled={!!d.poId} value={d.projectId} onChange={(ev) => set({ projectId: ev.target.value })} className="input"><option value="">Select…</option>{db.projects.filter((x) => !x.archived).map((x) => <option key={x.id} value={x.id}>{x.woNumber} · {x.name}</option>)}</Picker>}</Field>
         <Field label="Payee" required error={e.payee}>{(p) => <input {...p} value={d.payee} onChange={(ev) => set({ payee: ev.target.value })} className="input" />}</Field>
         <Field label="Address to">{(p) => <input {...p} value={d.addressTo} onChange={(ev) => set({ addressTo: ev.target.value })} className="input" />}</Field>
-        <Field label="Date requested">{(p) => <input {...p} type="date" value={d.requested} onChange={(ev) => set({ requested: ev.target.value })} className="input" />}</Field>
-        <Field label="Due date" error={e.due}>{(p) => <input {...p} type="date" value={d.due} onChange={(ev) => set({ due: ev.target.value })} className="input" />}</Field>
+        <Field label="Date requested" required error={e.requested}>{(p) => <input {...p} type="date" value={d.requested} onChange={(ev) => set({ requested: ev.target.value })} className="input" />}</Field>
+        <Field label="Due date" required error={e.due}>{(p) => <input {...p} type="date" value={d.due} onChange={(ev) => set({ due: ev.target.value })} className="input" />}</Field>
         {num('invoiceAmount', 'Invoice amount (VAT inclusive)')}
         <Field label="Withholding tax (EWT)">{(p) => <Picker {...p} value={d.ewtRate} onChange={(ev) => set({ ewtRate: Number(ev.target.value) })} className="input">{[0, 0.01, 0.02, 0.05, 0.1].map((r) => <option key={r} value={r}>{r * 100}%</option>)}</Picker>}</Field>
         {num('otherCharges', 'Other charges')}
