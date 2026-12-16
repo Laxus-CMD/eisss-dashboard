@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Phase, type Project, type Task } from './model'
 import { tasksDemo } from './sample'
-import { healthReasons, matchProject, PREFIXES, projectDue, projectSummary, scheduleHealth, subtaskCount, taskQueue, taskTiming, taskTree } from './tasks'
+import { byUrgency, healthReasons, matchProject, PREFIXES, projectDue, projectSummary, scheduleHealth, subtaskCount, taskQueue, taskTiming, taskTree } from './tasks'
 
 const NOW = '2026-09-23'
 let n = 0
@@ -109,5 +109,13 @@ describe('project due date and search', () => {
     expect(demo.woNumber).toBe('WOS-0826-002')
     const tree = taskTree(db.tasks.filter((t) => t.projectId === demo.id))
     expect(tree.find((x) => x.subs.length)?.subs).toHaveLength(3)
+  })
+})
+
+describe('portfolio order', () => {
+  it('puts Overdue first, then At risk, then On track, nearest project deadline first and undated last', () => {
+    const p = (name: string, health: Parameters<typeof byUrgency>[0]['health'], due: string) => ({ name, health, due })
+    const list = [p('a', 'On track', '2026-10-01'), p('b', 'At risk', ''), p('c', 'At risk', '2026-12-01'), p('d', 'Overdue', '2026-09-01'), p('e', 'At risk', '2026-10-01')]
+    expect(list.sort(byUrgency).map((x) => x.name)).toEqual(['d', 'e', 'c', 'b', 'a'])
   })
 })

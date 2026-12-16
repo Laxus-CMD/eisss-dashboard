@@ -52,7 +52,7 @@ export function Summary({ p, f }: { p: Project; f: Facts }) {
             {tasks.slice(0, 4).map((t) => (
               <li key={t.id} className="flex items-baseline gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{t.name}</span><span className={cn('num shrink-0 text-xs', t.due < today() ? 'text-late' : 'text-mute')}>{shortDay(t.due)}</span></li>
             ))}
-            {tasks.length > 4 && <li><a href={href('Project Tasks')} className="text-xs text-mute hover:text-ink">{tasks.length - 4} more in Tasks</a></li>}
+            {tasks.length > 4 && <li><a href={`${href('Project Tasks')}?project_id=${p.id}`} className="text-xs text-mute hover:text-ink">{tasks.length - 4} more in Tasks</a></li>}
           </ul>
         )}
       </section>

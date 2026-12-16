@@ -91,6 +91,7 @@ export function projectSummary(p: Project, all: Task[], now = today()) {
     done: top.filter((t) => !isOpen(t)).length,
     total: top.length,
     subtasks: tasks.length - top.length,
+    open: tasks.filter(isOpen).length,
     dueSoon: tasks.filter((t) => isDueSoon(t, now)).length,
     overdue: tasks.filter((t) => isOverdue(t, now)).length,
   }
@@ -120,4 +121,11 @@ export function taskQueue(tasks: Task[], now = today()): QueueItem[] {
       return { task, subs, when: dates[0] ?? '9999', lateSubs: subs.filter((t) => isOverdue(t, now)).length }
     })
     .sort((a, b) => a.when.localeCompare(b.when) || a.task.name.localeCompare(b.task.name))
+}
+
+const RANK: ScheduleHealth[] = ['Overdue', 'At risk', 'On track', 'No due dates', 'No tasks', 'Complete']
+
+/** Portfolio order: Overdue, then At risk, then On track; inside each, the nearest project deadline first and undated last. */
+export function byUrgency(a: { name: string; health: ScheduleHealth; due: string }, b: { name: string; health: ScheduleHealth; due: string }) {
+  return RANK.indexOf(a.health) - RANK.indexOf(b.health) || (a.due || '9999').localeCompare(b.due || '9999') || a.name.localeCompare(b.name)
 }
