@@ -23,12 +23,15 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 ### Fixed
 
 - Project and phase names stay in view while you scroll the Timeline. (#13) (baa6bfa)
+- forms: Refuse blank dates, bad amounts and deleting people on records (cbc7dd3)
 
 ### Maintenance
 
 - Open every page with full access in the smoke test (#10) (b15b6d6)
 - perf: Measure the app with 2,000 projects and 5,000 cost entries (#11) (cb076a7)
 - Fail when a page loads with the first screen (#15) (131bbc7)
+- Hunt for bugs by using the app at random every night (faa6d1a)
+- hunt: Check that subtasks hang from a task in the same project (3e59899)
 
 ## [0.3.0] - 2026-12-15
 
