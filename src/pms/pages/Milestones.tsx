@@ -1,4 +1,4 @@
-import { ChartColumn, ChevronDown, ChevronRight, FileText, Flag, HandCoins, Landmark, Pencil, Plus, Trash2, Wallet } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { addDays, PAYMENT_METHODS, type Invoice, type Milestone, type MilestoneStatus, type PaymentMethod } from '../model'
 import { today } from '../clock'
@@ -6,8 +6,9 @@ import { invoiceStatus, paidOn, peso, sum } from '../rules'
 import { bucketById, bucketOf } from '../aging'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, day, Empty, Field, NewButton, Note, PageHead, Select, Sheet, Status, useDeepLink } from '../ui'
-import { Card, HUE, Kpi } from '../../components/Card'
-import { Parts, Ring } from '../../components/Meter'
+import { HUE } from '../../components/Card'
+import { Parts } from '../../components/Meter'
+import { Figures } from './billing/Figures'
 import { AgingReport, PriorityText } from './billing/Aging'
 import Picker from '../../components/Picker'
 
@@ -22,7 +23,6 @@ export function Milestones() {
   const [folded, setFolded] = useState<Set<string>>(new Set())
   useDeepLink({ open: (id) => (active.some((p) => p.id === id) ? setProjectId(id) : toast('That project no longer exists.')) })
   const list = db.milestones.filter((m) => m.projectId === projectId).sort((a, b) => a.due.localeCompare(b.due))
-  const project = active.find((p) => p.id === projectId)
   const live = (i: Invoice) => i.stored !== 'Cancelled'
   const value = sum(list, (m) => m.amountDue)
   const invoiced = sum(list.flatMap((m) => m.invoices.filter(live)), (i) => i.amount)
@@ -39,40 +39,32 @@ export function Milestones() {
         <NewButton onClick={() => setAsk({ kind: 'milestone' })} disabled={!can('milestones.create') || !projectId} why="Needs the milestones.create permission">New milestone</NewButton>
       </PageHead>
 
-      <section aria-label="Select project" className="surface mb-5">
+      <div className="mb-5 max-w-xl">
         <Select label="Project" hideLabel={false} value={projectId} onChange={(v) => setProjectId(v)} options={active.map((p) => ({ value: p.id, label: `${p.name} (${p.woNumber})` }))} />
-      </section>
-
-      <ul aria-label="Project billing figures" className="mb-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        <li><Kpi icon={Landmark} hue="billing" label="Project value" value={peso(value)} note={`Across ${list.length} milestone${list.length === 1 ? '' : 's'}`} /></li>
-        <li><Kpi icon={FileText} hue="billing" label="Total invoiced" value={peso(invoiced)} note={value ? `${pct(invoiced / value)} of the value` : undefined} /></li>
-        <li><Kpi icon={HandCoins} hue="billing" label="Total collected" value={peso(collected)} note={invoiced ? `${pct(collected / invoiced)} of what was invoiced` : undefined} /></li>
-        <li><Kpi icon={Wallet} hue="billing" label="Outstanding" value={peso(outstanding)} tone={late ? 'late' : undefined} note={late ? `${peso(late)} past due` : outstanding ? 'Nothing past due' : 'Nothing owed'} /></li>
-      </ul>
-
-      <div className="mb-8 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card title="Completion" icon={Flag} hue="billing">
-          <div className="flex items-center gap-5">
-            <Ring value={list.length ? pct(done / list.length) : '–'} caption="milestones" parts={[{ name: 'Done', value: done, text: String(done), color: HUE.billing }, { name: 'Not done', value: list.length - done, text: String(list.length - done), color: 'rgb(var(--line))' }]} />
-            <p className="text-sm text-mute"><span className="num text-xl font-medium text-ink">{done} of {list.length}</span><span className="mt-1 block">milestones done</span></p>
-          </div>
-        </Card>
-        <Card title="Collection progress" icon={ChartColumn} hue="billing" note="Collected and invoiced against the project value">
-          <p className="num mb-3 text-sm"><span className="text-xl font-medium">{peso(collected)}</span> <span className="text-mute">of {peso(value)} collected</span></p>
-          <Parts parts={[
-            { name: 'Collected', value: collected, text: peso(collected), color: HUE.billing },
-            { name: 'Invoiced, not collected', value: Math.max(0, invoiced - collected), text: peso(Math.max(0, invoiced - collected)), color: 'rgb(var(--ink))' },
-            { name: 'Not yet invoiced', value: Math.max(0, value - invoiced), text: peso(Math.max(0, value - invoiced)), color: 'rgb(var(--line))' },
-          ]} />
-          <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-mute">
-            <li className="flex items-center gap-2"><span aria-hidden className="size-2 rounded-full bg-billing" />Collected</li>
-            <li className="flex items-center gap-2"><span aria-hidden className="size-2 rounded-full bg-ink" />Invoiced, not collected</li>
-            <li className="flex items-center gap-2"><span aria-hidden className="size-2 rounded-full bg-line" />Not yet invoiced</li>
-          </ul>
-        </Card>
       </div>
 
-      <h2 className="mb-4 flex items-center gap-2 text-base font-medium">Milestones<span className="num rounded-full bg-side px-2 text-xs text-mute">{list.length}</span>{project && <span className="text-sm font-normal text-mute">· {project.name}</span>}</h2>
+      <div className="mb-10">
+        <Figures label="Project billing" items={[
+          { label: 'Project value', value: peso(value), note: `${list.length} milestone${list.length === 1 ? '' : 's'}` },
+          { label: 'Total invoiced', value: peso(invoiced), note: value ? `${pct(invoiced / value)} of value` : undefined },
+          { label: 'Total collected', value: peso(collected), note: invoiced ? `${pct(collected / invoiced)} of invoiced` : undefined },
+          { label: 'Outstanding', value: peso(outstanding), late: late > 0, note: late ? `${peso(late)} past due` : undefined },
+        ]}>
+          <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div>
+              <p className="mb-2 flex flex-wrap justify-between gap-2 text-sm"><span className="text-mute">Collected</span><span className="num">{peso(collected)} <span className="text-mute">of {peso(value)}</span></span></p>
+              <Parts parts={[
+                { name: 'Collected', value: collected, text: peso(collected), color: HUE.billing },
+                { name: 'Invoiced, not collected', value: Math.max(0, invoiced - collected), text: peso(Math.max(0, invoiced - collected)), color: 'rgb(var(--silver))' },
+                { name: 'Not yet invoiced', value: Math.max(0, value - invoiced), text: peso(Math.max(0, value - invoiced)), color: 'rgb(var(--line))' },
+              ]} />
+            </div>
+            <p className="num text-sm sm:text-right"><span className="text-mute">Milestones done</span> <span className="ml-2 font-medium">{done} of {list.length}</span></p>
+          </div>
+        </Figures>
+      </div>
+
+      <h2 className="mb-4 text-base font-medium">Milestones <span className="num ml-1 font-normal text-mute">{list.length}</span></h2>
       {list.length === 0 ? <Empty>No milestones for this project.</Empty> : (
         <div className="grid gap-4">
           {list.map((m) => {

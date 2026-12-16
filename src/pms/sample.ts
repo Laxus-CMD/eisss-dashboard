@@ -72,7 +72,7 @@ export function sampleData() {
   // Roles and what each may do (report section 12, cleaned up).
   const roles: Role[] = ([
     ['System Administrator', ['super.users']],
-    ['Project Manager', ['projects.view', 'projects.create', 'projects.edit', 'projects.delete', 'manage.expenses', 'milestones.view', 'material_requests.view', 'material_requests.create', 'procurement.view', 'procurement.create', 'reports.view']],
+    ['Project Manager', ['projects.view', 'projects.create', 'projects.edit', 'projects.delete', 'manage.expenses', 'milestones.view', 'milestones.create', 'milestones.edit', 'material_requests.view', 'material_requests.create', 'procurement.view', 'procurement.create', 'reports.view']],
     ['Project Coordinator', ['projects.view', 'milestones.view', 'material_requests.view', 'procurement.view']],
     ['Sales and Marketing- L2', ['projects.view', 'projects.create', 'projects.edit', 'pre_data_setup.view', 'pre_data_setup.create', 'pre_data_setup.edit', 'milestones.view', 'milestones.create', 'milestones.edit']],
     ['Sales and Marketing- Approver', ['projects.view', 'approve.budget', 'manage.budget', 'approve.expense', 'manage.expenses', 'review.financial', 'reports.view']],

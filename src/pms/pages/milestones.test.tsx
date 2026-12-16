@@ -31,7 +31,7 @@ beforeAll(async () => {
 }, WARM)
 afterAll(async () => { await act(async () => { resetSample(); app.unmount() }) })
 
-const chosen = () => getDb().projects.find((p) => $('section[aria-label="Select project"] button[role=combobox]')!.textContent!.includes(p.woNumber))!
+const chosen = () => getDb().projects.find((p) => [...root.querySelectorAll('button[role=combobox]')].some((b) => b.textContent?.includes(`(${p.woNumber})`)))!
 const shownMilestones = () => [...root.querySelectorAll<HTMLElement>('section[aria-label] button[aria-label^="Edit "]')].map((b) => b.getAttribute('aria-label')!.slice(5))
 
 it("shows the chosen project's value, invoiced, collected and outstanding", () => {
@@ -43,7 +43,7 @@ it("shows the chosen project's value, invoiced, collected and outstanding", () =
   expect(figure('Project value')).toBe(peso(sum(ms, (m) => m.amountDue)))
   expect(figure('Total invoiced')).toBe(peso(sum(live, (i) => i.amount)))
   expect(figure('Total collected')).toBe(peso(sum(ms.flatMap((m) => m.invoices), paidOn)))
-  expect($('section[aria-label="Completion"]')!.textContent).toMatch(/\d+ of \d+milestones done/)
+  expect($('section[aria-label="Project billing"]')!.textContent).toContain(`Milestones done ${ms.filter((m) => m.status === 'Completed').length} of ${ms.length}`)
 })
 
 it('ages every open balance, reconciles the totals and plans the collection, most urgent first', () => {
@@ -51,11 +51,11 @@ it('ages every open balance, reconciles the totals and plans the collection, mos
   expect(figure('Total outstanding')).toBe(shortPeso(r.total))
   expect(figure('Overdue balance')).toBe(shortPeso(r.overdue))
   const summary = $('section[aria-label="Aging summary"]')!
-  expect([...summary.querySelectorAll('tbody th[scope=row]')].map((th) => th.textContent?.split(/\d+ to|\d+ or/)[0])).toEqual(['1–30 days', '31–60 days', '61–90 days', '91+ days', 'Overdue total', 'Not yet dueIn the total, not in the buckets', 'Total outstanding'])
-  expect(summary.textContent).toContain('Checked: the four buckets equal the overdue balance')
+  expect([...summary.querySelectorAll('tbody th[scope=row]')].map((th) => th.textContent)).toEqual(['1–30 days', '31–60 days', '61–90 days', '91+ days', 'Overdue', 'Not yet due', 'Total outstanding'])
+  expect(summary.textContent).toContain('Overdue plus not yet due equals total outstanding.')
   const plan = $('section[aria-label="Risk mitigation"]')!
   const order = ['Urgent', 'High', 'Medium', 'Normal'].filter((p) => r.rows.some((b) => b.priority === p && b.count))
-  const seen = [...plan.querySelectorAll('ol > li > div > span:first-child')].map((s) => s.textContent)
+  const seen = [...plan.querySelectorAll('div.border-b > span:first-child')].map((s) => s.textContent)
   expect(seen).toEqual(order)
   expect(plan.textContent).toContain('Customers to call first')
 })
@@ -69,4 +69,20 @@ it('edits a milestone and keeps one with invoices from being deleted', async () 
   await type(root.querySelector<HTMLInputElement>('dialog[open] input'), `${name} (rev)`)
   await click([...root.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Save'))
   expect(getDb().milestones.find((x) => x.id === m.id)!.name).toBe(`${name} (rev)`)
+})
+
+it('lets a project manager add a milestone from New milestone', async () => {
+  const pm = getDb().users.find((u) => getDb().roles.find((r) => r.id === u.roleId)?.name === 'Project Manager')!
+  await act(async () => switchUser(pm.id))
+  await wait(() => !!figure('Project value'))
+  const add = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'New milestone')!
+  expect(add.disabled).toBe(false)
+  await click(add)
+  const inputs = [...root.querySelectorAll<HTMLInputElement>('dialog[open] input:not([type=date])')]
+  await type(inputs[0]!, 'Retention release')
+  await type(inputs[1]!, '250000')
+  await click([...root.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Save'))
+  const made = getDb().milestones.find((m) => m.name === 'Retention release')
+  expect(made).toMatchObject({ projectId: chosen().id, amountDue: 250000, status: 'Pending' })
+  expect(shownMilestones()).toContain('Retention release')
 })

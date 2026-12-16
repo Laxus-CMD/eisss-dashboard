@@ -88,6 +88,17 @@ describe('saved data across versions', () => {
     expect(localStorage.getItem(`${KEY}.backup`)).toContain('not a list')
   })
 
+  it('lets Project Managers add and edit milestones in data saved before version 3', async () => {
+    const { parseSaved } = await import('./persist')
+    const { sampleData } = await import('./model')
+    const old = sampleData()
+    const pm = old.roles.find((r) => r.name === 'Project Manager')!
+    pm.permissions = pm.permissions.filter((p) => !p.startsWith('milestones.') || p === 'milestones.view')
+    const db = parseSaved(JSON.stringify({ v: 2, db: old }), sampleData())!
+    expect(db.roles.find((r) => r.name === 'Project Manager')!.permissions).toEqual(expect.arrayContaining(['milestones.view', 'milestones.create', 'milestones.edit']))
+    expect(db.roles.find((r) => r.name === 'Project Coordinator')!.permissions).not.toContain('milestones.create')
+  })
+
   it('refuses data from a newer version of the app', async () => {
     const { parseSaved } = await import('./persist')
     const { sampleData } = await import('./model')
