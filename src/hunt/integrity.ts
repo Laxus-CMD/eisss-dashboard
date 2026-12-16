@@ -42,6 +42,15 @@ export function problems(db: Db): string[] {
     if (!e.lines.length) bad('no lines', e.number)
   }
   for (const t of db.tasks) { ref('project', t.projectId, `task ${t.name}`); ref('employee', t.assigneeId, `task ${t.name}`, true); date(t.due, `task ${t.name}`); if ((t.status === 'Completed') !== !!t.completedOn) bad('task status and finish date disagree', t.name) }
+  // A subtask hangs from a task in the same project, and only one level deep.
+  const tasks = new Map(db.tasks.map((t) => [t.id, t]))
+  for (const t of db.tasks) {
+    if (!t.parentId) continue
+    const parent = tasks.get(t.parentId)
+    if (!parent) bad('subtask without its parent task', t.name)
+    else if (parent.projectId !== t.projectId) bad('subtask in another project than its parent', t.name)
+    else if (parent.parentId) bad('subtask of a subtask', t.name)
+  }
   for (const d of [...db.prs, ...db.pos]) {
     ref('project', d.projectId, d.number); ref('vendor', d.vendorId, d.number); ref('user', d.createdBy, d.number)
     if (!d.lines.length) bad('no lines', d.number)
