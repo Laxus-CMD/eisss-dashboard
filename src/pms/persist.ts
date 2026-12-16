@@ -2,7 +2,7 @@
 import type { Db } from './model'
 
 /** Bump when the shape of Db changes, and add a step to MIGRATIONS that brings the previous version up. */
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 /** The audit log keeps this many newest entries, so it cannot fill the browser's storage on its own. */
 export const AUDIT_CAP = 2000
 
@@ -12,6 +12,8 @@ export interface Saved { v: number; db: Db }
 const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, unknown>> = {
   // Version 1 saved the database bare, before numbering series. Nothing to change in the records themselves.
   1: (d) => ({ ...d, seq: d.seq ?? {} }),
+  // Version 3 lets Project Managers add and edit their projects' milestones.
+  2: (d) => ({ ...d, roles: Array.isArray(d.roles) ? d.roles.map((r: { name?: string; permissions?: string[] }) => (r?.name === 'Project Manager' && Array.isArray(r.permissions) ? { ...r, permissions: [...new Set([...r.permissions, 'milestones.create', 'milestones.edit'])] } : r)) : d.roles }),
 }
 
 const kind = (x: unknown) => (Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x)
