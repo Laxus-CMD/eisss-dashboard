@@ -1,24 +1,25 @@
 // The business on one screen: how it is doing, what needs someone and where to go next. Charts first, words only as labels.
-import { Filter, FolderKanban, HandCoins, HeartPulse, MapPinned, TrendingUp, Wallet } from 'lucide-react'
+import { Filter, FolderKanban, HandCoins, HeartPulse, Percent, PiggyBank, TrendingUp, Wallet } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { TERRITORIES, type Slug } from '../../data/salesData'
+import { profitTotals, projectProfits } from '../../pms/profit'
 import { cn, formatDay } from '../../lib'
 import { href } from '../../nav'
 import { addDays } from '../../pms/model'
 import { today } from '../../pms/clock'
 import { shortPeso } from '../../pms/rules'
 import { useSession } from '../../pms/store'
-import { figures, PERIODS, short, type Period } from '../../sales'
+import { PERIODS, short, type Period } from '../../sales'
 import { Card, HUE, Kpi, type Figure } from '../Card'
 import { Meter, Parts, Ring, Rows } from '../Meter'
 import Picker from '../Picker'
 import Switch from '../Switch'
-import { COLOR } from '../territories/PhMap'
 import Folder, { MARKS } from './Folder'
 import { healthParts, overview, pct, sections } from './figures'
-import { NeedsList, Upcoming } from './lists'
+import { NeedsList, RecentActivity, Upcoming } from './lists'
+import SalesCard, { territoriesHref } from './SalesCard'
 import Trend from './Trend'
-import { attention, commitments } from './work'
+import { attention, commitments, recentActivity } from './work'
 
 const DAYS = 30
 const LATE = 'rgb(var(--late))', SOON = 'rgb(var(--soon-mark))', REST = 'rgb(var(--silver))'
@@ -31,10 +32,12 @@ export default function Overview({ controls }: { controls?: ReactNode }) {
   const o = useMemo(() => overview(db, period, slug || null), [db, period, slug])
   const needs = useMemo(() => attention(db, o.m, user.id, can, true), [db, o.m, user.id, can])
   const due = useMemo(() => commitments(db, o.m, can, { days: DAYS, tasks: 'critical' }), [db, o.m, can])
+  const activity = useMemo(() => recentActivity(db, can), [db, can])
   const { m, sales, owed } = o
   const reach = sales.booked / sales.target
   const billing = href('Project Milestones')
-  const territories = (s?: string) => `#/territories${s ? `/${s}` : ''}?period=${period}`
+  const territories = (s?: string) => territoriesHref(period, s)
+  const profit = useMemo(() => profitTotals(projectProfits(db, o.m.rows.map((r) => r.p))), [db, o.m])
   const projects = (view: string) => `${href('Add/Edit Projects')}?view=${view}`
   const openDocs = (list: { status: string }[]) => list.filter((d) => !['Completed', 'Rejected', 'Draft'].includes(d.status)).length
   const soon = due.filter((d) => (d.kind === 'Invoice' || d.kind === 'Billing') && d.date <= addDays(today(), 14)).length
@@ -60,6 +63,19 @@ export default function Overview({ controls }: { controls?: ReactNode }) {
     note: owed.old ? <span className="font-medium text-late">{shortPeso(owed.old)} over 30 days</span> : 'None over 30 days',
     mark: <Parts parts={[{ name: 'Not due', value: owed.notDue, text: shortPeso(owed.notDue), color: HUE.billing }, { name: 'Up to 30 days late', value: owed.recent, text: shortPeso(owed.recent), color: SOON }, { name: 'Over 30 days late', value: owed.old, text: shortPeso(owed.old), color: LATE }]} />,
   })
+
+  if (see.projects) kpis.push(
+    {
+      label: 'Gross profit', icon: PiggyBank, hue: 'projects', value: shortPeso(profit.profit), tone: profit.profit < 0 ? 'late' : undefined, to: see.billing ? billing : projects('active'),
+      note: profit.margin === null ? 'Nothing invoiced yet' : `${pct(profit.margin)} margin on ${shortPeso(profit.billed)} invoiced`,
+      mark: <Meter value={profit.billed ? profit.cost / profit.billed : 0} color={profit.cost > profit.billed ? LATE : HUE.projects} label={`${shortPeso(profit.cost)} spent against ${shortPeso(profit.billed)} invoiced`} />,
+    },
+    {
+      label: 'Planned margin', icon: Percent, hue: 'projects', value: profit.plannedMargin === null ? 'None' : pct(profit.plannedMargin), tone: profit.planned < 0 ? 'late' : undefined, to: projects('active'),
+      note: profit.value ? `${shortPeso(profit.planned)} on ${shortPeso(profit.value)} of contracts` : 'No contract value yet',
+      mark: <Meter value={Math.max(0, profit.plannedMargin ?? 0)} color={HUE.projects} label={`Budgets leave ${pct(profit.plannedMargin ?? 0)} of contract value`} />,
+    },
+  )
 
   const folders = [
     { show: see.sales, hue: 'sales' as const, mark: MARKS.projects, title: 'Sales', count: `${slow} slow`, to: territories(slug) },
@@ -88,7 +104,7 @@ export default function Overview({ controls }: { controls?: ReactNode }) {
       {slug && (see.projects || see.billing) && <p className="mb-4 text-xs text-mute">Project and billing figures show all territories.</p>}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-12">
-        {kpis.map((k, i) => <div key={k.label} className={cn({ 2: 'lg:col-span-6', 3: 'lg:col-span-4', 4: 'lg:col-span-3' }[kpis.length], kpis.length === 3 && i === 0 && 'max-lg:col-span-2')}><Kpi {...k} /></div>)}
+        {kpis.map((k, i) => <div key={k.label} className={cn({ 2: 'lg:col-span-6', 3: 'lg:col-span-4', 4: 'lg:col-span-3', 5: i < 3 ? 'lg:col-span-4' : 'lg:col-span-6', 6: 'lg:col-span-4' }[kpis.length], kpis.length % 2 === 1 && i === 0 && 'max-lg:col-span-2')}><Kpi {...k} /></div>)}
 
         <Trend months={o.months} withBilling={see.billing} className="col-span-2 max-lg:order-2 lg:col-span-8" />
         <NeedsList title="Needs attention" list={needs} className="col-span-2 max-lg:order-1 lg:col-span-4" />
@@ -129,23 +145,9 @@ export default function Overview({ controls }: { controls?: ReactNode }) {
           </Card>
         )}
 
-        <Upcoming items={due} days={DAYS} link={see.billing ? { to: billing, text: 'Billing' } : undefined} className="col-span-2 max-lg:order-5 lg:col-span-8" />
-        <Card title="Territories" icon={MapPinned} hue="sales" link={{ to: territories(), text: 'Map' }} className="col-span-2 max-lg:order-6 lg:col-span-4">
-          <ul className="-mx-3 -mb-2 flex flex-1 flex-col justify-around">
-            {TERRITORIES.map((t) => {
-              const f = figures(t.slug, period), share = f.booked / f.target
-              return (
-                <li key={t.slug}>
-                  <a href={territories(t.slug)} className={cn('block rounded-box p-3 transition-colors hover:bg-paper', slug && slug !== t.slug && 'opacity-50')}>
-                    <span className="mb-2 flex items-baseline"><span className="font-medium">{t.name}</span><span className="num ml-auto text-base font-medium">{short(f.booked)}</span></span>
-                    <Meter value={share} color={COLOR[t.slug]} label={`${pct(share)} of target`} />
-                    <span className="num mt-2 flex justify-between text-xs text-mute"><span>{pct(share)} of target</span><span>{short(f.pipeline)} open</span></span>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
-        </Card>
+        <Upcoming items={due} days={DAYS} link={see.billing ? { to: billing, text: 'Billing' } : undefined} className="col-span-2 max-lg:order-5 lg:col-span-4" />
+        <RecentActivity items={activity} className="col-span-2 max-lg:order-6 lg:col-span-4" />
+        <SalesCard period={period} slug={slug} className="col-span-2 max-lg:order-7 lg:col-span-4" />
       </div>
     </div>
   )

@@ -6,7 +6,7 @@ import { today } from '../../pms/clock'
 import { isLate, phaseName } from '../../pms/health'
 import { addDays, type Db } from '../../pms/model'
 import { canMove, invoiceStatus, MOVES, paidOn, rfpFigures, type DocKind } from '../../pms/rules'
-import { byId } from '../../pms/store'
+import { byId, nameOf } from '../../pms/store'
 import { daysInStage, inTerritory, isSlow } from '../../sales'
 import type { Attention, Metrics } from './metrics'
 
@@ -92,4 +92,26 @@ export function billing(db: Db, from: string, to: string) {
     billed: invoices.filter((i) => within(i.issued)).reduce((s, i) => s + i.amount, 0),
     collected: invoices.flatMap((i) => i.payments).filter((p) => within(p.date)).reduce((s, p) => s + p.amount, 0),
   }
+}
+
+export interface Activity { key: string; at: string; who: string; verb: string; what: string; ref: string; to: string }
+
+/** The page each kind of logged record lives on. Anything not listed is only in the audit log. */
+const RECORD_PAGE: [RegExp, string][] = [
+  [/^milestone/i, 'Project Milestones'], [/^(project|phase)/i, 'Add/Edit Projects'], [/^task/i, 'Project Tasks'],
+  [/^cost entr/i, 'Cost Entries'], [/^purchase (request|requisition)/i, 'Purchase Requisitions'], [/^purchase order/i, 'Purchase Orders'],
+  [/^request for payment/i, 'Request for Payment'], [/^(liquidation|cash advance)/i, 'Cash Advances'], [/^material/i, 'Material Requests'],
+]
+const VERB: Record<string, string> = { create: 'added', delete: 'deleted', reset: 'reset' }
+
+/** The latest changes, newest first, keeping only records on pages this person can open. */
+export function recentActivity(db: Db, can: Can, show = 5): Activity[] {
+  const out: Activity[] = []
+  for (const a of [...db.audit].sort((x, y) => y.at.localeCompare(x.at))) {
+    const page = RECORD_PAGE.find(([re]) => re.test(a.type))?.[1] ?? 'Audit Logs'
+    if (!canOpen(page, can)) continue
+    out.push({ key: a.id, at: a.at, who: nameOf.user(db, a.userId), verb: VERB[a.action] ?? 'changed', what: a.type.toLowerCase(), ref: a.ref, to: href(page) })
+    if (out.length === show) break
+  }
+  return out
 }

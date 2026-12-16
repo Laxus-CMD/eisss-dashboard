@@ -6,15 +6,18 @@ import { href } from '../../nav'
 import { canOpen } from '../../pms/access'
 import { today } from '../../pms/clock'
 import { currentStage } from '../../pms/health'
+import { profitTotals, projectProfits } from '../../pms/profit'
+import { PERIODS, type Period } from '../../sales'
 import { useSession } from '../../pms/store'
 import { Card } from '../Card'
 import { Meter } from '../Meter'
 import Switch from '../Switch'
 import { pct } from './figures'
 import KpiCards, { STATE_DOT } from './KpiCards'
-import { NeedsList, Upcoming } from './lists'
+import { NeedsList, RecentActivity, Upcoming } from './lists'
+import SalesCard from './SalesCard'
 import { metricsFor, type Metrics } from './metrics'
-import { attention, commitments } from './work'
+import { attention, commitments, recentActivity } from './work'
 
 const RISK = { Critical: 0, 'At risk': 1, Healthy: 2 }
 const SHOW = 8
@@ -66,6 +69,11 @@ export default function MyWork({ controls }: { controls?: ReactNode }) {
   const projects = canOpen('Add/Edit Projects', can), bills = canOpen('Project Milestones', can)
   const needs = useMemo(() => attention(db, m, user.id, can), [db, m, user.id, can])
   const due = useMemo(() => commitments(db, m, can, { days: 14, tasks: 'all', phases: true }), [db, m, can])
+  const activity = useMemo(() => recentActivity(db, can), [db, can])
+  // Profit for the same projects as the cards beside it: in progress, and only this manager's when Mine is on.
+  const profit = useMemo(() => { const rows = projectProfits(db, m.rows.map((r) => r.p)); return { rows, t: profitTotals(rows) } }, [db, m])
+  const [period, setPeriod] = useState<Period>('quarter')
+  const upcoming = projects || bills
   return (
     <div className="mx-auto max-w-screen-2xl">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
@@ -80,10 +88,12 @@ export default function MyWork({ controls }: { controls?: ReactNode }) {
         </div>
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-5 lg:grid-cols-12">
-        <div className="empty:hidden lg:col-span-12"><KpiCards m={m} projects={projects} bills={bills} /></div>
+        <div className="empty:hidden lg:col-span-12"><KpiCards m={m} projects={projects} bills={bills} profit={projects ? profit : undefined} /></div>
         {projects && <Projects m={m} title={mine ? 'My projects' : 'Projects in progress'} className="lg:col-span-8" />}
         <NeedsList quiet title="Needs you" list={needs} show={projects ? 7 : 8} className={projects ? 'lg:col-span-4' : 'lg:col-span-12'} />
-        {(projects || bills) && <Upcoming quiet items={due} days={14} link={bills ? { to: href('Project Milestones'), text: 'Billing' } : undefined} className="lg:col-span-12" />}
+        {upcoming && <Upcoming quiet items={due} days={14} link={bills ? { to: href('Project Milestones'), text: 'Billing' } : undefined} className="lg:col-span-4" />}
+        <RecentActivity items={activity} className={upcoming ? 'lg:col-span-4' : 'lg:col-span-6'} />
+        <SalesCard period={period} action={<Switch label="Sales period" value={period} onChange={setPeriod} options={PERIODS} />} className={upcoming ? 'lg:col-span-4' : 'lg:col-span-6'} />
       </div>
     </div>
   )
