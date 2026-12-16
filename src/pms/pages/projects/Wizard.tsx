@@ -1,102 +1,141 @@
-// The form that creates, edits and shows a project, one step at a time.
+// The form that creates, edits and shows a project, in three sections people can move between in any order:
+// Project Details, Delivery Plan and Budget. The draft lives here, so nothing typed is lost when the section changes.
+// On Create every rule runs, as the save has always done, and the person is taken to the first field that needs them.
 import { Check, Pencil } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../../lib'
 import { type Db, type Project } from '../../model'
 import { today } from '../../clock'
-import { docTotal, invoiceStatus, nextWoNumber, paidOn, peso, STEP_FIELDS, sum, validateStep, type Draft, type Errors } from '../../rules'
+import { docTotal, invoiceStatus, nextWoNumber, paidOn, peso, sum, type Draft, type Errors } from '../../rules'
 import { commit, nameOf, toast, uid, useSession } from '../../store'
 import { day, Dl, Note, Section, Sheet, Status } from '../../ui'
-import { lastEnd, StepProcurement, StepTeam, StepTimeline, StepWork } from './Steps'
-import { StepBudget } from './Budget'
+import { Details, lastEnd } from './Steps'
+import { Plan } from './Plan'
+import { Budget } from './Budget'
+import { countBySection, SECTIONS, validateAll, type SectionId } from './sections'
 
-const STEPS = ['Work Order', 'Procurement', 'Team and Contacts', 'Timeline', 'Financials']
 export type Mode = 'create' | 'edit' | 'view'
+type Place = SectionId | 'related'
 
 const blank = (): Draft => ({
   woDate: today(), name: '', description: '', classification: 'Services', poFile: '', contractFile: '', poNumber: '', poDate: '', customerId: '', subsidiaryId: '', woType: 'EISSS', paymentTerms: 'Net 30',
   managerId: '', proponentId: '', procurementContact: '', endUserContact: '', leadTime: '', leadUnit: '', kickoff: '', phases: [], status: 'Planned', priority: 'Medium', budgets: [],
 })
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 export function Wizard({ mode, id, onClose, onMode }: { mode: Mode; id?: string; onClose: () => void; onMode: (m: Mode) => void }) {
   const { db, can } = useSession()
   const existing = id ? db.projects.find((p) => p.id === id) : undefined
   const [d, setD] = useState<Draft>(() => (existing ? structuredClone(existing) : blank()))
-  const [step, setStep] = useState(0)
+  const [place, setPlace] = useState<Place>('details')
   const [errors, setErrors] = useState<Errors>({})
+  const [tried, setTried] = useState(false)
   const [banner, setBanner] = useState('')
+  const [seek, setSeek] = useState(0)
+  const body = useRef<HTMLDivElement>(null)
   const view = mode === 'view'
-  const set = (change: Partial<Draft>) => { setD((x) => ({ ...x, ...change })); setErrors((e) => { const n = { ...e }; Object.keys(change).forEach((k) => delete n[k]); return n }) }
+  const set = (change: Partial<Draft>) => { setD((x) => ({ ...x, ...change })); if (!tried) setErrors((e) => { const n = { ...e }; Object.keys(change).forEach((k) => delete n[k]); return n }) }
+  // After a first try, the errors follow the draft, so a fixed field clears at once and the counts stay true.
+  useEffect(() => { if (tried) setErrors(validateAll(d, db)) }, [d, db, tried])
+  const counts = countBySection(errors)
 
-  const next = () => {
-    const e = validateStep(step, d, db)
-    setErrors(e)
-    if (Object.keys(e).length === 0) setStep(step + 1)
-  }
-  const back = () => { setErrors({}); setBanner(''); setStep(step - 1) }
+  // Take the person to the first field that needs them, once the section showing it is on screen.
+  useEffect(() => {
+    if (!seek) return
+    const el = body.current?.querySelector<HTMLElement>(`[data-section="${place}"] [aria-invalid="true"], [data-section="${place}"] [data-error]`)
+    el?.scrollIntoView({ block: 'center' })
+    el?.focus()
+  }, [seek, place])
+
   const save = () => {
-    // The same rules run again on save, as the server would.
-    for (let s = 0; s < STEPS.length; s++) {
-      const e = validateStep(s, d, db)
-      if (Object.keys(e).length) { setErrors(e); setStep(s); setBanner('Please correct the highlighted errors and try again.'); return }
+    const e = validateAll(d, db)
+    setErrors(e)
+    setTried(true)
+    const n = countBySection(e)
+    const bad = SECTIONS.filter((s) => n[s.id])
+    if (bad.length) {
+      const [first, ...rest] = bad
+      setPlace(first!.id)
+      setBanner(`${plural(n[first!.id], 'field')} in ${first!.label} need${n[first!.id] === 1 ? 's' : ''} attention.${rest.length ? ` ${rest.map((s) => s.label).join(' and ')} also need${rest.length === 1 ? 's' : ''} a look.` : ''}`)
+      setSeek((k) => k + 1)
+      return
     }
     const total = sum(d.budgets, (b) => b.amount)
-    if (mode === 'create') {
-      const wo = nextWoNumber(db, d.classification, d.woDate)
-      const pid = uid('prj')
-      commit({ action: 'create', type: 'Project', refId: pid, ref: wo.number, old: null, new: { project_name: d.name, project_status: d.status, total_budget: total } }, (x) => {
-        x.seq[wo.key] = (x.seq[wo.key] ?? 0) + 1
-        x.projects.unshift({ ...(d as Project), id: pid, woNumber: wo.number, createdAt: today(), closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' })
-      })
-      toast(`${wo.number} created`)
-    } else if (existing) {
-      const before = existing as unknown as Record<string, unknown>
-      const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => (typeof v === 'object' ? JSON.stringify(v) !== JSON.stringify(before[k]) : before[k] !== v)))
-      const shown = (p: Record<string, unknown>) => Object.fromEntries(Object.keys(changed).map((k) => [k, k === 'budgets' ? (p.budgets as Project['budgets']).map((b) => `${nameOf.category(db, b.categoryId)} ${b.amount}`) : k === 'phases' ? (p.phases as Project['phases']).map((ph) => `${nameOf.phase(ph.phaseId)} ${ph.plannedStart}..${ph.plannedEnd} actual ${ph.actualStart || '-'}..${ph.actualEnd || '-'}`) : p[k]]))
-      commit({ action: 'update', type: 'Project', refId: existing.id, ref: existing.woNumber, old: { ...shown(before), total_budget: sum(existing.budgets, (b) => b.amount) }, new: { ...shown(d as unknown as Record<string, unknown>), total_budget: total } }, (x) => {
-        const i = x.projects.findIndex((p) => p.id === existing.id)
-        x.projects[i] = { ...x.projects[i]!, ...(d as Project), closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' }
-      })
-      toast(`${existing.woNumber} saved`)
+    try {
+      if (mode === 'create') {
+        const wo = nextWoNumber(db, d.classification, d.woDate)
+        const pid = uid('prj')
+        commit({ action: 'create', type: 'Project', refId: pid, ref: wo.number, old: null, new: { project_name: d.name, project_status: d.status, total_budget: total } }, (x) => {
+          x.seq[wo.key] = (x.seq[wo.key] ?? 0) + 1
+          x.projects.unshift({ ...(d as Project), id: pid, woNumber: wo.number, createdAt: today(), closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' })
+        })
+        toast(`${wo.number} created`)
+      } else if (existing) {
+        const before = existing as unknown as Record<string, unknown>
+        const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => (typeof v === 'object' ? JSON.stringify(v) !== JSON.stringify(before[k]) : before[k] !== v)))
+        const shown = (p: Record<string, unknown>) => Object.fromEntries(Object.keys(changed).map((k) => [k, k === 'budgets' ? (p.budgets as Project['budgets']).map((b) => `${nameOf.category(db, b.categoryId)} ${b.amount}`) : k === 'phases' ? (p.phases as Project['phases']).map((ph) => `${nameOf.phase(ph.phaseId)} ${ph.plannedStart}..${ph.plannedEnd} actual ${ph.actualStart || '-'}..${ph.actualEnd || '-'}`) : p[k]]))
+        commit({ action: 'update', type: 'Project', refId: existing.id, ref: existing.woNumber, old: { ...shown(before), total_budget: sum(existing.budgets, (b) => b.amount) }, new: { ...shown(d as unknown as Record<string, unknown>), total_budget: total } }, (x) => {
+          const i = x.projects.findIndex((p) => p.id === existing.id)
+          x.projects[i] = { ...x.projects[i]!, ...(d as Project), closedOn: d.status === 'Completed' ? lastEnd(d.phases) : '' }
+        })
+        toast(`${existing.woNumber} saved`)
+      }
+    } catch {
+      // Nothing was stored. The draft stays as it is, so the person can try again.
+      setBanner('The project could not be saved. Everything you entered is still here. Try again.')
+      return
     }
     onClose()
   }
 
-  const title = mode === 'create' ? 'New Project' : `${existing?.woNumber} · ${existing?.name}`
-  const stepHas = (s: number) => Object.keys(errors).some((k) => STEP_FIELDS[s]!.includes(k.split('.')[0]!) || (s === 3 && k.startsWith('phase')))
-  const pages = view ? [...STEPS, 'Related records'] : STEPS
+  const title = mode === 'create' ? 'New project' : `${existing?.woNumber} · ${existing?.name}`
+  const places: { id: Place; label: string; hint: string }[] = [...SECTIONS, ...(view && existing ? [{ id: 'related' as const, label: 'Related records', hint: 'Purchasing, billing and materials' }] : [])]
+  const at = SECTIONS.findIndex((s) => s.id === place)
+  const next = at >= 0 && at < SECTIONS.length - 1 ? SECTIONS[at + 1]! : null
+  const go = (p: Place) => { setPlace(p); const pane = body.current?.closest('.overflow-y-auto'); if (pane) pane.scrollTop = 0 }
+  const badge = (p: Place) => p !== 'related' && counts[p] > 0 && <span className="num ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-late-bg px-1 text-xs font-semibold text-late" title={`${plural(counts[p], 'field')} need attention`}>{counts[p]}</span>
+
   return (
-    <Sheet open wide title={title} sub={mode === 'view' ? 'Read only' : mode === 'edit' ? 'Editing' : `Step ${step + 1} of 5 · ${STEPS[step]}`} onClose={onClose}
+    <Sheet open wide title={title} sub={view ? 'Read only' : mode === 'edit' ? 'Editing. Changes save when you press Save changes.' : 'Nothing is saved until you press Create project.'} onClose={onClose}
       footer={view ? (
         <>{can('projects.edit') && <button type="button" className="btn" onClick={() => onMode('edit')}><Pencil size={15} aria-hidden />Edit</button>}<button type="button" className="btn-main" onClick={onClose}>Close</button></>
       ) : (
         <>
           <button type="button" className="btn mr-auto" onClick={onClose}>Cancel</button>
-          {step > 0 && <button type="button" className="btn" onClick={back}>Back</button>}
-          {step < 4 ? <button type="button" className="btn-main" onClick={next}>Next</button> : <button type="button" className="btn-main" onClick={save}><Check size={16} aria-hidden />{mode === 'create' ? 'Create project' : 'Save changes'}</button>}
+          {next && <button type="button" className="btn max-sm:hidden" onClick={() => go(next.id)}>Next: {next.label}</button>}
+          <button type="button" className="btn-main" onClick={save}><Check size={16} aria-hidden />{mode === 'create' ? 'Create project' : 'Save changes'}</button>
         </>
       )}>
-      <ol className="mb-5 grid grid-cols-5 gap-2" aria-label="Steps">
-        {pages.slice(0, 5).map((s, i) => (
-          <li key={s}>
-            <button type="button" disabled={!view && i > step} onClick={() => { setErrors({}); setStep(i) }} aria-current={i === step ? 'step' : undefined} className="group w-full text-left disabled:cursor-default">
-              <span className={cn('block h-1.5 rounded-full transition-colors', i === step ? 'bg-accent' : i < step || view ? 'bg-ink' : 'bg-line', stepHas(i) && 'bg-late')} />
-              <span className={cn('mt-2 block truncate text-xs max-sm:hidden', i === step ? 'font-semibold' : 'text-mute group-enabled:group-hover:text-ink')}>{i + 1}. {s}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      {view && <div className="mb-4"><button type="button" onClick={() => setStep(5)} className={cn('btn', step === 5 && '!border-ink font-semibold')}>Related records</button></div>}
-      {banner && <div className="mb-4"><Note tone="late">{banner}</Note></div>}
-      <fieldset disabled={view} className="min-w-0">
-        <legend className="sr-only">{pages[step]}</legend>
-        {step === 0 && <StepWork d={d} set={set} e={errors} mode={mode} db={db} wo={existing?.woNumber} />}
-        {step === 1 && <StepProcurement d={d} set={set} e={errors} db={db} />}
-        {step === 2 && <StepTeam d={d} set={set} e={errors} db={db} />}
-        {step === 3 && <StepTimeline d={d} set={set} e={errors} />}
-        {step === 4 && <StepBudget d={d} set={set} e={errors} db={db} view={view} projectId={existing?.id} />}
-      </fieldset>
-      {step === 5 && existing && <Related db={db} p={existing} />}
+      <div ref={body} className="md:grid md:grid-cols-[168px_minmax(0,1fr)] md:gap-10">
+        <nav aria-label="Sections" className="no-print max-md:mb-6">
+          <ol className="flex rounded-box bg-side p-1 md:sticky md:top-0 md:flex-col md:gap-1 md:bg-transparent md:p-0">
+            {places.map((s, i) => (
+              <li key={s.id} className="min-w-0 flex-1 md:flex-none">
+                <button type="button" aria-current={place === s.id ? 'step' : undefined} onClick={() => go(s.id)}
+                  className={cn('flex min-h-11 w-full items-center gap-2 rounded-inset px-2 text-left text-sm transition-colors md:gap-3 md:px-3 md:py-2',
+                    place === s.id ? 'bg-card font-semibold text-ink shadow-rest md:bg-side md:shadow-none' : 'text-mute hover:text-ink md:hover:bg-side/60')}>
+                  <span aria-hidden className={cn('num hidden size-6 shrink-0 place-items-center rounded-full border text-xs md:grid', place === s.id ? 'border-ink' : 'border-line')}>{i + 1}</span>
+                  <span className="min-w-0 flex-1 max-md:text-center">
+                    <span className="block truncate">{s.label}</span>
+                    <span className="hidden truncate text-xs font-normal text-mute md:block">{s.hint}</span>
+                  </span>
+                  {badge(s.id)}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="min-w-0">
+          {banner && <div className="mb-6" role="alert"><Note tone="late">{banner}</Note></div>}
+          <fieldset disabled={view} className="min-w-0">
+            <legend className="sr-only">{places.find((p) => p.id === place)?.label}</legend>
+            <div data-section="details" hidden={place !== 'details'}><Details d={d} set={set} e={errors} mode={mode} db={db} wo={existing?.woNumber} /></div>
+            <div data-section="plan" hidden={place !== 'plan'}><Plan d={d} set={set} e={errors} view={view} /></div>
+            <div data-section="budget" hidden={place !== 'budget'}><Budget d={d} set={set} e={errors} db={db} view={view} projectId={existing?.id} /></div>
+          </fieldset>
+          {place === 'related' && existing && <Related db={db} p={existing} />}
+        </div>
+      </div>
     </Sheet>
   )
 }

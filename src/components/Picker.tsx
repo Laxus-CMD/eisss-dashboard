@@ -14,6 +14,8 @@ export type PickerProps = {
   required?: boolean
   className?: string
   children?: ReactNode
+  /** Always show the search box, for lists people search by code or name however short they are. */
+  search?: boolean
   'aria-label'?: string
   'aria-invalid'?: boolean | 'true' | 'false'
   'aria-describedby'?: string
@@ -39,7 +41,7 @@ const SEARCH_FROM = 9
  * The app's dropdown. It replaces the browser's own <select>, which ignores the theme and looks different on every system.
  * Keyboard: arrows, Home, End, Enter, Escape and typing to jump, as with a native select.
  */
-export default function Picker({ id, name, value = '', onChange, disabled, required, className, children, ...aria }: PickerProps) {
+export default function Picker({ id, name, value = '', onChange, disabled, required, className, children, search, ...aria }: PickerProps) {
   const own = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
@@ -50,7 +52,7 @@ export default function Picker({ id, name, value = '', onChange, disabled, requi
   const [place, setPlace] = useState<CSSProperties>({})
   const options = useMemo(() => readOptions(children), [children])
   const current = options.find((o) => o.value === String(value))
-  const searchable = options.length >= SEARCH_FROM
+  const searchable = search ?? options.length >= SEARCH_FROM
   const shown = useMemo(() => { const n = q.trim().toLowerCase(); return n ? options.filter((o) => o.label.toLowerCase().includes(n)) : options }, [options, q])
   const listId = `${own}-list`
   const optId = (i: number) => `${own}-o${i}`
