@@ -20,6 +20,10 @@ Everything renders from fake data. No backend, no database.
 - Recharts (charts on Territories, cost entries, milestones and reports)
 - lucide-react (icons)
 
+## Live demo
+
+Double-click `start-demo.cmd` (Windows) or run `npm run demo`. It builds the app and opens it at http://localhost:4173. The run sheet in [docs/DEMO.md](docs/DEMO.md) has the setup steps and a 10-minute walk-through.
+
 ## Running it
 
 1. Make sure Node.js is installed (v18 or newer). Check with `node -v`.
