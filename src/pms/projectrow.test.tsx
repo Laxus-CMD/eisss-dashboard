@@ -8,8 +8,10 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { WARM, warmUp } from '../test/warm'
 import App from '../App'
 import { href } from '../nav'
+import { projectFacts } from './health'
+import { scheduleOf } from './pages/projects/Schedule'
+import { shortDay } from '../components/project/Signals'
 import { today } from './clock'
-import { phaseStatus } from './rules'
 import { getDb, resetSample, switchUser } from './store'
 
 const root = document.createElement('div')
@@ -23,12 +25,6 @@ const userWith = (has: string, lacks?: string) => {
 }
 const button = (label: string) => [...main().querySelectorAll<HTMLButtonElement>('button[aria-label]')].find((b) => b.getAttribute('aria-label')!.startsWith(label))
 const option = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === text)!
-async function type(input: HTMLInputElement, value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-}
 async function projectsAs(userId: string) {
   await act(async () => { resetSample(); switchUser(userId) })
   await act(async () => { window.location.hash = `${href('Add/Edit Projects').slice(1)}?view=all`; window.dispatchEvent(new HashChangeEvent('hashchange')) })
@@ -75,22 +71,33 @@ it('refuses Completed while a phase has no actual end, and says why', async () =
   expect(document.body.textContent).toContain('Every phase needs an actual end date')
 })
 
-it('sets a phase finished from its dot, and checks the dates', async () => {
-  const p = getDb().projects.find((x) => !x.archived && x.phases.some((ph) => ph.actualStart && !ph.actualEnd))!
-  const i = p.phases.findIndex((ph) => ph.actualStart && !ph.actualEnd)
+it('shows each project\'s schedule instead of phase dots, with nothing to set up', () => {
+  const p = getDb().projects.find((x) => !x.archived && x.status === 'In Progress' && x.phases.length > 0)!
   const row = main().querySelector(`[data-id="${p.id}"]`)!.closest('li')!
-  const dots = row.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Phases"] button')
-  await act(async () => dots[i]!.click())
-  const panel = document.querySelector<HTMLElement>('[role="dialog"]')!
-  const [, end] = panel.querySelectorAll('input')
-  await type(end!, '1999-01-01')
-  await act(async () => [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click())
-  expect(panel.querySelector('[role="alert"]')?.textContent).toBe('Actual end date must be on or after actual start date.')
-  expect(phaseStatus(project(p.name).phases[i]!)).toBe('In Progress')
-  await type(end!, today())
-  await act(async () => [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click())
-  expect(phaseStatus(project(p.name).phases[i]!)).toBe('Completed')
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(row.querySelector('[role="group"][aria-label="Phases"]')).toBeNull()
+  const s = scheduleOf(p, projectFacts(getDb(), p))
+  expect(row.textContent).toContain(s.stage)
+  expect(row.textContent).toContain(s.note)
+  expect(row.textContent).toMatch(/of phases done, \d+% of the planned time used\./)
+})
+
+it('reads the schedule from the dates: days left, behind, late, waiting and done', () => {
+  // Dates around today, since a phase is late against today.
+  const off = (n: number) => { const d = new Date(`${today()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+  const ph = (plannedStart: string, plannedEnd: string, actualStart = '', actualEnd = '') => ({ phaseId: 'ph1', plannedStart, plannedEnd, actualStart, actualEnd })
+  const base = getDb().projects[0]!
+  const at = (over: Partial<typeof base>, actual: number) => scheduleOf({ ...base, ...over }, { actual })
+  // Half the time used, half the work done: on track, with the days to the planned end.
+  const even = at({ status: 'In Progress', kickoff: off(-10), phases: [ph(off(-10), off(0), off(-10), off(-5)), ph(off(0), off(10), off(0))] }, 0.5)
+  expect(even).toMatchObject({ pace: 'on track', note: `10 days left · ends ${shortDay(off(10))}` })
+  expect(even.time).toBeCloseTo(0.5)
+  // The same span with nothing finished: behind.
+  expect(at({ status: 'In Progress', kickoff: off(-10), phases: [ph(off(-10), off(10), off(-10))] }, 0).pace).toBe('behind')
+  // Past the planned end and still open: late, by how many days.
+  expect(at({ status: 'In Progress', kickoff: off(-40), phases: [ph(off(-40), off(-10), off(-40))] }, 0)).toMatchObject({ pace: 'late', note: '10 days past the planned end' })
+  expect(at({ status: 'Planned', kickoff: '', phases: [] }, 0)).toMatchObject({ pace: 'waiting', time: null, note: 'No kickoff date yet' })
+  expect(at({ status: 'In Progress', kickoff: '', phases: [] }, 0)).toMatchObject({ pace: 'unset', time: null })
+  expect(at({ status: 'Completed', closedOn: off(-3), phases: [ph(off(-30), off(-3), off(-30), off(-3))] }, 1)).toMatchObject({ pace: 'done', note: `Closed ${shortDay(off(-3))}` })
 })
 
 it('shows the same row with nothing to edit without projects.edit', async () => {
@@ -98,5 +105,4 @@ it('shows the same row with nothing to edit without projects.edit', async () => 
   expect(main().querySelector('[data-id]')).not.toBeNull()
   expect(button('Priority for')).toBeUndefined()
   expect(button('Status for')).toBeUndefined()
-  expect(main().querySelector('[role="group"][aria-label="Phases"]')).toBeNull()
 })

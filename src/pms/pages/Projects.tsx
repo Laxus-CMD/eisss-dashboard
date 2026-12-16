@@ -12,7 +12,8 @@ import { commit, nameOf, toast, useSession } from '../store'
 import { Ask, NewButton, PageHead, SearchBox, Select, Sheet, Status, Toolbar, useDeepLink } from '../ui'
 import { Wizard, type Mode } from './projects/Wizard'
 import { Summary } from './projects/Summary'
-import { ManagerCell, PhaseCell, PriorityCell, StatusCell } from './projects/RowEdit'
+import { ManagerCell, PriorityCell, StatusCell } from './projects/RowEdit'
+import { ScheduleCell } from './projects/Schedule'
 
 type View = 'mine' | 'active' | 'risk' | 'billing' | 'planned' | 'all'
 const VIEWS: { id: View; label: string; icon: LucideIcon }[] = [
@@ -34,7 +35,7 @@ function useWide(query = '(min-width: 1280px)') {
 }
 
 /**
- * Projects: saved views, one line per work order with its phases as steps, and a detail pane beside the list.
+ * Projects: saved views, one line per work order with where its schedule stands, and a detail pane beside the list.
  * Click a row (or arrow up and down) to read a project without leaving the list. Edit and Delete live in the menu on each row.
  */
 export default function Projects() {
@@ -121,7 +122,7 @@ export default function Projects() {
       <div className="flex items-start gap-5">
         <section aria-label="Projects" className="surface flex-1 !p-3">
           <div aria-hidden className={cn(cols, 'rounded-inset bg-side py-3 text-xs sm:pr-16 font-medium text-mute')}>
-            <span>Work order</span><span className="max-md:hidden">Phases</span><span className={widest}>Priority</span><span>Status</span><span className={wideOnly}>Next billing</span><span className={wideOnly}>Budget used</span><span className={widest} />
+            <span>Work order</span><span className="max-md:hidden">Schedule</span><span className={widest}>Priority</span><span>Status</span><span className={wideOnly}>Next billing</span><span className={wideOnly}>Budget used</span><span className={widest} />
           </div>
           {rows.length === 0 ? (
             <p className="px-4 py-16 text-center text-mute">{needle || kind || lead ? 'No project matches.' : view === 'mine' ? 'You have no open projects.' : 'Nothing here right now.'}</p>
@@ -140,7 +141,7 @@ export default function Projects() {
                         <span className="block truncate font-medium">{p.name}</span>
                         <span className="num block truncate text-xs text-mute">{p.woNumber} · {nameOf.customer(db, p.customerId)}</span>
                       </button>
-                      <PhaseCell p={p} edit={edit} className="max-md:order-last max-md:col-span-2" />
+                      <ScheduleCell p={p} f={x} className="max-md:order-last max-md:col-span-2" />
                       <PriorityCell p={p} edit={edit} className={widest} />
                       <StatusCell p={p} f={x} edit={edit} />
                       <span className={cn('min-w-0', wideOnly)}>
