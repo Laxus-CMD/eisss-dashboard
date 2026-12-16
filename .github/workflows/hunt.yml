@@ -1,0 +1,62 @@
+name: Bug hunt
+
+# Uses the whole app at random every night, with new seeds each time. Findings go to one issue, with the steps that led there.
+on:
+  schedule:
+    - cron: '0 18 * * *' # 2 am in Manila
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: How many runs
+        default: '30'
+      steps:
+        description: Steps in each run
+        default: '400'
+      from:
+        description: First seed. Leave empty for new ones.
+        default: ''
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: hunt
+
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HUNT_RUNS: ${{ inputs.runs || '30' }}
+      HUNT_STEPS: ${{ inputs.steps || '400' }}
+      FIRST: ${{ inputs.from }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Hunt
+        run: |
+          set -o pipefail
+          export HUNT_FROM="${FIRST:-$((GITHUB_RUN_NUMBER * 1000))}"
+          NO_COLOR=1 npm run hunt 2>&1 | tee hunt.log
+      - name: Report what it found
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Found by the bug hunt on $(git rev-parse --short HEAD). [Full log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            echo 'Repeat one with `HUNT_SEED=<seed> HUNT_STEPS='"$HUNT_STEPS"' npm run hunt`.'
+            echo
+            echo '```'
+            sed '/Failed Tests/,$d' hunt.log | grep -E -A1 '^seed [0-9]+ \(' | head -c 50000 || tail -n 40 hunt.log
+            echo '```'
+          } > report.md
+          open=$(gh issue list --state open --search 'in:title "Bug hunt findings"' --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --body-file report.md
+          else gh issue create --title 'Bug hunt findings' --body-file report.md; fi
