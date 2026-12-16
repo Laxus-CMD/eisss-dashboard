@@ -13,6 +13,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - Every page has more room and one shared look, with one color for each part of the business. The performance chart switches between sales and billing. Projects shows phases as steps, filters by class and manager and has a menu on each row. Purchasing and payment requests show how far their approval has got. (#16) (3e7e0a8)
 - dashboard: Show each project's current stage and chart the four headline figures (#17) (6821ace)
 - tasks: One task list grouped by project, with subtasks and schedule health (#19) (485b445)
+- billing: Match the live milestones page and add receivables aging with a collection plan (#20) (38f1c44)
 
 ### Changed
 
