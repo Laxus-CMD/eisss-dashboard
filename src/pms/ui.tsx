@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { cn, formatDay } from '../lib'
 import { IconTile, type Hue } from '../components/Card'
 import Picker from '../components/Picker'
+import { useSlider } from '../components/slider'
 import { go, href, nameOf, placeOf, tabName, usePage, useRoute } from '../nav'
 import { canOpen } from './access'
 import { useSession } from './store'
@@ -32,13 +33,23 @@ export function PageHead({ title, count, lead, children }: { title: string; coun
       </div>
       {lead && <div className="mt-5">{lead}</div>}
       {views && (
-        <nav aria-label="Views" className={cn('no-print flex gap-1 overflow-x-auto border-b border-line', lead ? 'mt-6' : 'mt-4')}>
-          {views.map((v) => (
-            <a key={v} href={href(v)} aria-current={v === page ? 'page' : undefined} className={cn('ctl -mb-px inline-flex shrink-0 items-center border-b-2 px-3 font-medium transition-colors', v === page ? 'border-ink text-ink' : 'border-transparent text-mute hover:text-ink')}>{tabName(v)}</a>
-          ))}
-        </nav>
+        <ViewTabs views={views} page={page} group={place!.entry.label} className={lead ? 'mt-6' : 'mt-4'} />
       )}
     </header>
+  )
+}
+
+/** The views of one menu entry as tabs. The underline glides to the chosen view, carried over from the last one. */
+function ViewTabs({ views, page, group, className }: { views: string[]; page: string; group: string; className: string }) {
+  const strip = useRef<HTMLElement>(null)
+  const line = useSlider(`views:${group}`, strip, page)
+  return (
+    <nav ref={strip} aria-label="Views" className={cn('no-print relative flex gap-1 overflow-x-auto border-b border-line', className)}>
+      {views.map((v) => (
+        <a key={v} href={href(v)} aria-current={v === page ? 'page' : undefined} className={cn('ctl inline-flex shrink-0 items-center rounded-t-box px-3 font-medium transition-colors active:bg-side', v === page ? 'text-ink' : 'text-mute hover:bg-side/60 hover:text-ink')}>{tabName(v)}</a>
+      ))}
+      <span aria-hidden className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-ink transition-[left,width] duration-300" style={line} />
+    </nav>
   )
 }
 
@@ -173,7 +184,7 @@ export function Table<T>({ rows, cols, rowKey, onOpen, empty = 'Nothing matches.
 // ---------- Panels ----------
 
 /** A panel from the right. Escape, the close button and the backdrop close it. */
-export function Sheet({ open, title, sub, onClose, children, footer, wide }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Sheet({ open, title, sub, onClose, children, footer, wide, className }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -183,7 +194,7 @@ export function Sheet({ open, title, sub, onClose, children, footer, wide }: { o
   }, [open])
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
-    <dialog ref={ref} aria-label={title} className={cn('sheet', wide && '!max-w-[920px]')} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <dialog ref={ref} aria-label={title} className={cn('sheet', wide && '!max-w-[920px]', className)} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {open && (
         <div className="flex h-full flex-col">
           <div className="flex items-start justify-between gap-3 border-b border-line bg-card px-4 py-3 sm:px-6">

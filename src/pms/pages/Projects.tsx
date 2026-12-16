@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '../../lib'
 import { go, useRoute } from '../../nav'
 import Menu, { type MenuItem } from '../../components/Menu'
-import { Avatar, BudgetBar, HealthTag, PhaseSteps, PlanBar, shortDay } from '../../components/project/Signals'
+import { BudgetBar, HealthTag, shortDay } from '../../components/project/Signals'
 import { projectFacts } from '../health'
 import { addDays, CLASSIFICATIONS, type Project } from '../model'
 import { today } from '../clock'
@@ -12,6 +12,8 @@ import { commit, nameOf, toast, useSession } from '../store'
 import { Ask, NewButton, PageHead, SearchBox, Select, Sheet, Status, Toolbar, useDeepLink } from '../ui'
 import { Wizard, type Mode } from './projects/Wizard'
 import { Summary } from './projects/Summary'
+import { ManagerCell, PriorityCell, StatusCell } from './projects/RowEdit'
+import { ScheduleCell } from './projects/Schedule'
 
 type View = 'mine' | 'active' | 'risk' | 'billing' | 'planned' | 'all'
 const VIEWS: { id: View; label: string; icon: LucideIcon }[] = [
@@ -33,7 +35,7 @@ function useWide(query = '(min-width: 1280px)') {
 }
 
 /**
- * Projects: saved views, one line per work order with its phases as steps, and a detail pane beside the list.
+ * Projects: saved views, one line per work order with where its schedule stands, and a detail pane beside the list.
  * Click a row (or arrow up and down) to read a project without leaving the list. Edit and Delete live in the menu on each row.
  */
 export default function Projects() {
@@ -68,6 +70,7 @@ export default function Projects() {
   const rows = live.filter(test[view]).filter((p) => (!kind || p.classification === kind) && (!lead || p.managerId === lead)).filter((p) => !needle || `${p.woNumber} ${p.name} ${p.classification} ${p.status} ${nameOf.customer(db, p.customerId)} ${nameOf.emp(db, p.managerId)} ${nameOf.emp(db, p.proponentId)}`.toLowerCase().includes(needle))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || RISK_ORDER[f(a).state ?? 'Healthy'] - RISK_ORDER[f(b).state ?? 'Healthy'] || b.woDate.localeCompare(a.woDate))
   const managers = [...new Set(live.map((p) => p.managerId))].map((id) => ({ value: id, label: nameOf.emp(db, id) })).sort((a, b) => a.label.localeCompare(b.label))
+  const edit = can('projects.edit')
   const chosen = sel ? live.find((p) => p.id === sel) : undefined
   const pane = !!chosen && wide
 
@@ -90,7 +93,7 @@ export default function Projects() {
   const children = del ? projectChildren(db, del.id) : null
   const blockers = children ? Object.entries(children).filter(([, n]) => n > 0) : []
   const cols = cn('grid grid-cols-[minmax(0,1fr)_104px] items-center gap-x-6 gap-y-4 px-4 max-sm:gap-x-3',
-    pane ? 'md:grid-cols-[minmax(0,1fr)_180px_104px]' : 'md:grid-cols-[minmax(0,1fr)_180px_104px] xl:grid-cols-[minmax(0,1fr)_196px_104px_152px_128px] 2xl:grid-cols-[minmax(0,1fr)_196px_136px_104px_152px_128px_32px]')
+    pane ? 'md:grid-cols-[minmax(0,1fr)_180px_104px]' : 'md:grid-cols-[minmax(0,1fr)_180px_104px] xl:grid-cols-[minmax(0,1fr)_196px_104px_152px_128px] 2xl:grid-cols-[minmax(0,1fr)_196px_104px_104px_152px_128px_40px]')
   const wideOnly = pane ? 'hidden' : 'max-xl:hidden', widest = pane ? 'hidden' : 'max-2xl:hidden'
   return (
     <div>
@@ -119,7 +122,7 @@ export default function Projects() {
       <div className="flex items-start gap-5">
         <section aria-label="Projects" className="surface flex-1 !p-3">
           <div aria-hidden className={cn(cols, 'rounded-inset bg-side py-3 text-xs sm:pr-16 font-medium text-mute')}>
-            <span>Work order</span><span className="max-md:hidden">Phases</span><span className={widest}>Done vs plan</span><span>Status</span><span className={wideOnly}>Next billing</span><span className={wideOnly}>Budget used</span><span className={widest} />
+            <span>Work order</span><span className="max-md:hidden">Schedule</span><span className={widest}>Priority</span><span>Status</span><span className={wideOnly}>Next billing</span><span className={wideOnly}>Budget used</span><span className={widest} />
           </div>
           {rows.length === 0 ? (
             <p className="px-4 py-16 text-center text-mute">{needle || kind || lead ? 'No project matches.' : view === 'mine' ? 'You have no open projects.' : 'Nothing here right now.'}</p>
@@ -131,14 +134,16 @@ export default function Projects() {
                 const active = p.id === sel
                 return (
                   <li key={p.id} className={cn('relative flex items-center transition-colors hover:bg-paper', active && 'bg-paper')}>
-                    <button type="button" data-id={p.id} aria-pressed={active} onClick={() => setSel(active && pane ? null : p.id)} className={cn(cols, 'min-w-0 flex-1 rounded-inset py-4 text-left')}>
-                      <span className="min-w-0">
+                    {/* The name opens the project. Its press area covers the whole row, under the controls that edit a value in place. */}
+                    <div className={cn(cols, 'min-w-0 flex-1 py-4')}>
+                      <button type="button" data-id={p.id} aria-pressed={active} onClick={() => setSel(active && pane ? null : p.id)}
+                        className="min-w-0 text-left after:absolute after:inset-0 after:rounded-inset focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ink">
                         <span className="block truncate font-medium">{p.name}</span>
                         <span className="num block truncate text-xs text-mute">{p.woNumber} · {nameOf.customer(db, p.customerId)}</span>
-                      </span>
-                      <PhaseSteps phases={p.phases} className="max-md:order-last max-md:col-span-2" />
-                      {p.status === 'In Progress' ? <PlanBar f={x} className={widest} /> : <span className={widest}><StartNote p={p} /></span>}
-                      <HealthTag p={p} f={x} />
+                      </button>
+                      <ScheduleCell p={p} f={x} className="max-md:order-last max-md:col-span-2" />
+                      <PriorityCell p={p} edit={edit} className={widest} />
+                      <StatusCell p={p} f={x} edit={edit} />
                       <span className={cn('min-w-0', wideOnly)}>
                         {x.next ? (
                           <>
@@ -148,9 +153,9 @@ export default function Projects() {
                         ) : <span className="text-mute">None open</span>}
                       </span>
                       {p.status === 'Planned' ? <span className={cn('num text-mute', wideOnly)} title={peso(x.budget)}>{shortPeso(x.budget)}</span> : <BudgetBar f={x} className={wideOnly} />}
-                      <Avatar name={nameOf.emp(db, p.managerId)} className={widest} />
-                    </button>
-                    <Menu items={actions(p)} label={`Actions for ${p.name}`} className="mr-3 shrink-0 max-sm:hidden" />
+                      <ManagerCell p={p} edit={edit} className={widest} />
+                    </div>
+                    <Menu items={actions(p)} label={`Actions for ${p.name}`} className="relative z-10 mr-3 shrink-0 max-sm:hidden" />
                   </li>
                 )
               })}
@@ -201,13 +206,5 @@ export default function Projects() {
       />
     </div>
   )
-}
-
-/** Where a project that is not under way stands: when it starts, or when it closed. A start date already passed is flagged. */
-function StartNote({ p }: { p: Project }) {
-  const start = p.phases[0]?.plannedStart
-  if (p.status === 'Completed') return <span className="num truncate text-sm text-mute">Closed {p.closedOn ? shortDay(p.closedOn) : ''}</span>
-  if (!start) return <span className="truncate text-sm text-mute">Not scheduled</span>
-  return start < today() ? <span className="num truncate text-sm text-soon" title="Planned to start already">Late start · {shortDay(start)}</span> : <span className="num truncate text-sm text-mute">Starts {shortDay(start)}</span>
 }
 

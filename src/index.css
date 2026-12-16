@@ -30,9 +30,9 @@
   /* Shared form controls. */
   .input { @apply ctl w-full rounded-box border border-field bg-card px-3 transition-colors placeholder:text-mute hover:border-ink disabled:cursor-not-allowed disabled:border-line disabled:bg-paper disabled:text-mute max-md:text-base; }
   .input[aria-invalid='true'] { @apply border-late; }
-  .btn { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box border border-line bg-card px-4 font-medium transition hover:border-ink disabled:pointer-events-none disabled:opacity-45; }
-  .btn-main { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box bg-ink px-4 font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-45; }
-  .btn-danger { @apply ctl inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box border border-late/40 bg-card px-4 font-medium text-late transition hover:bg-late-bg disabled:pointer-events-none disabled:opacity-45; }
+  .btn { @apply ctl press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box border border-line bg-card px-4 font-medium transition hover:border-ink disabled:pointer-events-none disabled:opacity-45; }
+  .btn-main { @apply ctl press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box bg-ink px-4 font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-45; }
+  .btn-danger { @apply ctl press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-box border border-late/40 bg-card px-4 font-medium text-late transition hover:bg-late-bg disabled:pointer-events-none disabled:opacity-45; }
   .label { @apply mb-1 block text-sm font-medium; }
   .th { @apply whitespace-nowrap px-4 py-3 text-left text-xs font-medium text-mute; }
   /* A quiet band, so the column names sit apart from the rows. */
@@ -72,6 +72,7 @@ dialog.palette[open] { @apply animate-fade; }
 @media print {
   html, body { background: #fff !important; color: #000 !important; }
   .no-print { display: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* Anyone who asks for less motion gets none. */
@@ -86,14 +87,45 @@ dialog.palette[open] { @apply animate-fade; }
   .group:hover .folder-front, .group:focus-visible .folder-front { transform: scaleY(0.9) skewX(-2deg); }
   .group:hover .folder-paper, .group:focus-visible .folder-paper { transform: translateY(-6px); }
   .group:hover .folder-paper + .folder-paper, .group:focus-visible .folder-paper + .folder-paper { transform: translateY(-10px) rotate(2deg); }
-  /* Bars grow in once, when their numbers arrive. */
+  /* Bars grow in once, when their numbers arrive. Columns grow up from their base line. */
   .grow-in { animation: grow-in 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; transform-origin: left; }
   @keyframes grow-in { from { transform: scaleX(0); } }
+  .grow-up { animation: grow-up 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; transform-origin: bottom; }
+  @keyframes grow-up { from { transform: scaleY(0); } }
+  /* Rings draw themselves round from twelve o'clock. */
+  .ring-in circle[stroke-dasharray] { animation: ring-in 800ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  @keyframes ring-in { from { stroke-dasharray: 0 400; } }
   @media (prefers-reduced-motion: reduce) {
     .folder-front, .folder-paper { transition: none; }
     .group:hover .folder-front, .group:hover .folder-paper { transform: none; }
     .grow-in { animation: none; }
   }
+}
+
+/* Motion that shows where things come from (tokens: one curve, two lengths). Every rule here stops for
+   anyone who asks for less motion, through the reduced-motion rule above. */
+@layer components {
+  /* A page rises into place when you open it. */
+  .page-in { animation: enter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  /* Cards in a grid arrive one after another, 40ms apart, the first twelve at most. */
+  .stagger > * { animation: enter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .stagger > :nth-child(2) { animation-delay: 40ms; }
+  .stagger > :nth-child(3) { animation-delay: 80ms; }
+  .stagger > :nth-child(4) { animation-delay: 120ms; }
+  .stagger > :nth-child(5) { animation-delay: 160ms; }
+  .stagger > :nth-child(6) { animation-delay: 200ms; }
+  .stagger > :nth-child(7) { animation-delay: 240ms; }
+  .stagger > :nth-child(8) { animation-delay: 280ms; }
+  .stagger > :nth-child(9) { animation-delay: 320ms; }
+  .stagger > :nth-child(10) { animation-delay: 360ms; }
+  .stagger > :nth-child(11) { animation-delay: 400ms; }
+  .stagger > :nth-child(n + 12) { animation-delay: 440ms; }
+  @keyframes enter { from { opacity: 0; translate: 0 8px; } }
+  /* A card that opens something lifts a little toward the pointer. */
+  .lift { transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms; } /* tokens-ok: the box-shadow property, the value is shadow-raised */
+  .lift:hover, .lift:focus-visible { transform: translateY(-2px); @apply shadow-raised; }
+  /* Buttons give under a press. */
+  .press:active:not(:disabled) { transform: scale(0.97); }
 }
 
 /* Fine vertical rules in the current text color, for a bar too full to draw one tick per item. */

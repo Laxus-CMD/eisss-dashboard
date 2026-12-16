@@ -1,4 +1,5 @@
 import { ChartColumn, Wallet } from 'lucide-react'
+import { stillMotion } from '../lib'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { peso, shortPeso, type Health } from '../pms/rules'
 import { axis, ChartTip, GRID, MUTE } from '../pms/pages/chartkit'
@@ -7,7 +8,6 @@ import { useMetrics } from './dashboard/metrics'
 
 // Monochrome: one series, in ink.
 const HEALTH_FILL: Record<Health, string> = { 'Over Budget': 'rgb(var(--late))', 'On Track': 'rgb(var(--good-mark))', 'Under Budget': 'rgb(var(--silver))' }
-const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Approved spend for each month. */
 export function SpendByMonth() {
@@ -22,7 +22,7 @@ export function SpendByMonth() {
             <XAxis dataKey="month" {...axis} />
             <YAxis {...axis} width={52} tickFormatter={shortPeso} />
             <Tooltip cursor={{ fill: 'rgb(var(--paper))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={label === last ? `${label} (to date)` : String(label)} rows={[['Spent', peso(Number(payload[0]!.value))]]} /> : null} />
-            <Bar dataKey="spend" name="Spent" fill={HUE.projects} radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={false} />
+            <Bar dataKey="spend" name="Spent" fill={HUE.projects} radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={!stillMotion()} animationDuration={600} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -52,7 +52,7 @@ export function BudgetUse() {
             <YAxis type="category" dataKey="name" {...axis} width={170} tickFormatter={(v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v)} />
             <ReferenceLine x={100} stroke="rgb(var(--ink))" strokeDasharray="3 3" />
             <Tooltip cursor={{ fill: 'rgb(var(--paper))' }} content={({ active, payload }) => { if (!active || !payload?.length) return null; const r = payload[0]!.payload as (typeof rows)[number]; return <ChartTip title={`${r.wo} · ${r.name}`} rows={[['Budget', peso(r.budget)], ['Spent', peso(r.spent)], ['Used', `${r.pct}%`], ['Health', r.health, HEALTH_FILL[r.health]]]} /> }} />
-            <Bar dataKey="pct" radius={[0, 4, 4, 0]} isAnimationActive={!calm()} animationDuration={300}>
+            <Bar dataKey="pct" radius={[0, 4, 4, 0]} isAnimationActive={!stillMotion()} animationDuration={300}>
               {rows.map((r) => <Cell key={r.wo} fill={HEALTH_FILL[r.health]} />)}
               <LabelList dataKey="pct" position="right" formatter={(v: number) => `${v}%`} style={{ fill: MUTE, fontSize: 12 }} />
             </Bar>

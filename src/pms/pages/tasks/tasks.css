@@ -1,0 +1,18 @@
+/* Motion for the Tasks page. Quick and small, on the app's one curve, so the list answers every press.
+   The app-wide reduced-motion rule turns all of it off for anyone who asks for less motion. */
+
+/* Rows cascade in when a project opens or a search finds them. --i is the row's place, capped. */
+.task-in > * { animation: task-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes task-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* A value that just changed gives a small pop: the done check, the status pill, the due date. */
+.pop { animation: pop 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pop { 0% { transform: scale(0.85); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* Strip marks rise from their base, one after another. */
+.mark-in { animation: mark-in 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 24ms); transform-origin: bottom; }
+@keyframes mark-in { from { transform: scaleY(0); } }
+
+/* A finished task's name is struck through with a short stroke rather than at once. */
+.strike { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1px; animation: strike 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes strike { from { background-size: 0 1px; } }

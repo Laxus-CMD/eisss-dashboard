@@ -48,7 +48,7 @@ function Bars({ values, labels }: { values: number[]; labels?: string[] }) {
     <span className="mt-3 flex h-20 items-end gap-2" role="img" aria-label={values.map((v, i) => `${labels?.[i] ?? i + 1}: ${short(v)}`).join(', ')}>
       {values.map((v, i) => (
         <span key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-          <span className={cn('w-full max-w-6 rounded-t-mark', i === values.length - 1 ? 'bg-ink' : 'bg-silver/60')} style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />
+          <span className={cn('grow-up w-full max-w-6 rounded-t-mark', i === values.length - 1 ? 'bg-ink' : 'bg-silver/60')} style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />
           {labels && <span className="text-xs text-mute">{labels[i]}</span>}
         </span>
       ))}
@@ -172,7 +172,7 @@ export default function Widgets() {
       <section aria-label="My board" className="mt-6">
         <h3 className="mb-3 flex items-center gap-2 text-base font-medium">My board <span className="num text-sm font-normal text-mute">{mine.length}</span></h3>
         {mine.length === 0 ? <p className="rounded-box border border-dashed border-line p-6 text-center text-sm text-mute">Your board is empty. Add widgets from the gallery below.</p> : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {mine.map((w, i) => (
               <Frame key={w.id} w={w} actions={(
                 <span className="flex items-center">
@@ -209,7 +209,7 @@ export default function Widgets() {
         {groups.map((g) => (
           <div key={g.name} className="mt-6">
             <h3 className="mb-3 text-base font-semibold">{g.name}</h3>
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <ul className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {g.items.map((w) => (
                 <li key={w.id} className="flex min-w-0 flex-col rounded-box bg-side/60 p-4">
                   <div className="relative">

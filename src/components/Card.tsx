@@ -2,6 +2,7 @@
 import { ArrowUpRight, ChevronRight, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib'
+import CountUp from './CountUp'
 
 /** The module a card belongs to. `plain` is for cards that span several. */
 export type Hue = 'sales' | 'projects' | 'buying' | 'billing' | 'plain'
@@ -38,7 +39,7 @@ export interface Figure { label: string; value: string; note?: ReactNode; change
 
 /** One headline figure with a small chart, so the state is clear before the number is read. */
 export function Kpi({ label, value, note, change, tone, icon, hue = 'plain', to, onClick, mark }: Figure) {
-  const box = cn('surface group flex h-full w-full flex-col text-left max-sm:!p-4', (to || onClick) && 'transition-colors hover:border-silver')
+  const box = cn('surface group flex h-full w-full flex-col text-left max-sm:!p-4', (to || onClick) && 'lift hover:border-silver')
   const body = (
     <>
       <span className="flex items-center gap-3">
@@ -47,7 +48,7 @@ export function Kpi({ label, value, note, change, tone, icon, hue = 'plain', to,
         {(to || onClick) && <ArrowUpRight size={16} aria-hidden className="ml-auto shrink-0 text-mute transition-colors group-hover:text-ink max-sm:hidden" />}
       </span>
       <span className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:mt-2">
-        <span data-figure={label} data-value className={cn('figure whitespace-nowrap sm:text-3xl', tone === 'late' && 'text-late')}>{value}</span>
+        <span data-figure={label} data-value className={cn('figure whitespace-nowrap sm:text-3xl', tone === 'late' && 'text-late')}><CountUp text={value} /></span>
         {change !== undefined && change !== null && <Delta change={change} />}
       </span>
       {mark && <span className="mt-5 block max-sm:mt-4">{mark}</span>}

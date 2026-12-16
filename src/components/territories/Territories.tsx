@@ -23,7 +23,7 @@ function Kpis({ f, slug, period, drill }: { f: Figures; slug: Slug | null; perio
   const color = slug ? COLOR[slug] : HUE.sales
   const stages = byStage(f.open)
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-6 2xl:grid-cols-5 lg:max-2xl:[&>*]:col-span-2 lg:max-2xl:[&>:nth-child(-n+2)]:col-span-3 max-lg:[&>:first-child]:col-span-2">
+    <div className="stagger grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-6 2xl:grid-cols-5 lg:max-2xl:[&>*]:col-span-2 lg:max-2xl:[&>:nth-child(-n+2)]:col-span-3 max-lg:[&>:first-child]:col-span-2">
       <Kpi label="Booked sales" icon={TrendingUp} hue="sales" value={short(f.booked)} change={f.change} note={since(f, period)} onClick={on({ view: 'pos' })} mark={<Spark values={monthly(slug).map((m) => m.booked)} color={color} />} />
       <Kpi label="Of target" icon={Target} hue="sales" value={`${reach}%`} note={`of ${short(f.target)}. ${gone}% of the ${period} has passed`} mark={<Meter value={reach / 100} plan={gone / 100} color={color} label={`${reach}% of target, ${gone}% of the ${period} has passed`} />} />
       <Kpi label="Pipeline" icon={Filter} hue="sales" value={short(f.pipeline)} note="Sent, not yet booked" onClick={on({ status: 'open' })} mark={<Split color={color} parts={stages.filter((s) => s.id !== 'pursuit').map((s) => ({ label: s.id === 'po' ? 'PO' : s.label, value: s.pipeline, text: short(s.pipeline) }))} />} />

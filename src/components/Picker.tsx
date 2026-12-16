@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Search } from 'lucide-react'
-import { Children, isValidElement, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
+import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
 import { cn } from '../lib'
+import { useAnchor } from './anchor'
 
 type Opt = { value: string; label: string; disabled?: boolean; group?: string }
 type Change = { target: { value: string; name?: string }; currentTarget: { value: string; name?: string } }
@@ -14,6 +15,10 @@ export type PickerProps = {
   required?: boolean
   className?: string
   children?: ReactNode
+  /** Shown in place of the field, for a dropdown opened from a badge or an avatar in a table. */
+  face?: ReactNode
+  /** Always show the search box, for lists people search by code or name however short they are. */
+  search?: boolean
   'aria-label'?: string
   'aria-invalid'?: boolean | 'true' | 'false'
   'aria-describedby'?: string
@@ -39,7 +44,7 @@ const SEARCH_FROM = 9
  * The app's dropdown. It replaces the browser's own <select>, which ignores the theme and looks different on every system.
  * Keyboard: arrows, Home, End, Enter, Escape and typing to jump, as with a native select.
  */
-export default function Picker({ id, name, value = '', onChange, disabled, required, className, children, ...aria }: PickerProps) {
+export default function Picker({ id, name, value = '', onChange, disabled, required, className, children, face, search, ...aria }: PickerProps) {
   const own = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
@@ -47,10 +52,9 @@ export default function Picker({ id, name, value = '', onChange, disabled, requi
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
-  const [place, setPlace] = useState<CSSProperties>({})
   const options = useMemo(() => readOptions(children), [children])
   const current = options.find((o) => o.value === String(value))
-  const searchable = options.length >= SEARCH_FROM
+  const searchable = search ?? options.length >= SEARCH_FROM
   const shown = useMemo(() => { const n = q.trim().toLowerCase(); return n ? options.filter((o) => o.label.toLowerCase().includes(n)) : options }, [options, q])
   const listId = `${own}-list`
   const optId = (i: number) => `${own}-o${i}`
@@ -66,18 +70,7 @@ export default function Picker({ id, name, value = '', onChange, disabled, requi
     setOpen(true)
   }
 
-  // Place the list under the field, or above it when there is no room below.
-  useLayoutEffect(() => {
-    if (!open || !trigger.current) return
-    const r = trigger.current.getBoundingClientRect()
-    const below = window.innerHeight - r.bottom - 8, above = r.top - 8
-    const up = below < 240 && above > below
-    const width = Math.max(r.width, 208)
-    const left = Math.min(r.left, window.innerWidth - width - 8)
-    setPlace({ left, width, maxHeight: Math.min(360, up ? above : below), ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) })
-    const el = pop.current as (HTMLDivElement & { showPopover?: () => void }) | null
-    try { el?.showPopover?.() } catch { /* already open */ }
-  }, [open])
+  const place = useAnchor(open, trigger, pop)
 
   // Focus goes into the list; anything outside closes it.
   useEffect(() => {
@@ -149,11 +142,11 @@ export default function Picker({ id, name, value = '', onChange, disabled, requi
         disabled={disabled}
         onClick={() => (open ? close() : show())}
         onKeyDown={onTriggerKey}
-        className={cn('input flex items-center justify-between gap-2 text-left', className, open && 'border-ink')}
+        className={face ? cn('group/face inline-flex items-center gap-1 rounded-full text-left transition', className, open && 'ring-2 ring-ink') : cn('input flex items-center justify-between gap-2 text-left', className, open && 'border-ink')}
         {...aria}
       >
-        <span className={cn('min-w-0 flex-1 truncate', (!current || current.value === '') && 'text-mute')}>{current?.label || 'Choose'}</span>
-        <ChevronDown size={16} aria-hidden className={cn('shrink-0 text-mute transition-transform', open && 'rotate-180')} />
+        {face ?? <span className={cn('min-w-0 flex-1 truncate', (!current || current.value === '') && 'text-mute')}>{current?.label || 'Choose'}</span>}
+        <ChevronDown size={face ? 14 : 16} aria-hidden className={cn('shrink-0 text-mute transition', open && 'rotate-180', !!face && !open && 'opacity-0 group-hover/face:opacity-100 group-focus-visible/face:opacity-100')} />
       </button>
       {open && (
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keys typed in the search field and the list bubble here
@@ -162,7 +155,7 @@ export default function Picker({ id, name, value = '', onChange, disabled, requi
           // The top layer puts the list above an open panel, without a portal.
           {...{ popover: 'manual' }}
           onKeyDown={onListKey}
-          style={{ ...place, position: 'fixed', margin: 0, inset: 'auto', ...(place.top !== undefined ? { top: place.top } : { bottom: place.bottom }), left: place.left }}
+          style={place}
           className="z-50 flex animate-fade flex-col overflow-hidden rounded-box border border-line bg-card p-0 text-ink shadow-raised"
         >
           {searchable && (

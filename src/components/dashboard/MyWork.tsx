@@ -87,7 +87,7 @@ export default function MyWork({ controls }: { controls?: ReactNode }) {
           {can('projects.create') && <a href={`${href('Add/Edit Projects')}?new=1`} className="btn-main"><Plus size={16} aria-hidden />New project</a>}
         </div>
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-5 lg:grid-cols-12">
+      <div className="stagger grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-5 lg:grid-cols-12">
         <div className="empty:hidden lg:col-span-12"><KpiCards m={m} projects={projects} bills={bills} profit={projects ? profit : undefined} /></div>
         {projects && <Projects m={m} title={mine ? 'My projects' : 'Projects in progress'} className="lg:col-span-8" />}
         <NeedsList quiet title="Needs you" list={needs} show={projects ? 7 : 8} className={projects ? 'lg:col-span-4' : 'lg:col-span-12'} />

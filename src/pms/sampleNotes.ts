@@ -1,0 +1,23 @@
+// What each sample task means on site, in one line. Tasks typed in later keep whatever their author wrote.
+export const TASK_NOTES: Record<string, string> = {
+  'Site survey': 'Walk the site with the customer. Note access, power and hazards.',
+  'Prepare method statement': 'Write how the work will be done, step by step, for customer approval.',
+  'Submit safety plan': 'Send the site safety plan and risk assessment to the customer.',
+  'Order long lead items': 'Raise the purchase request for parts that take weeks to arrive.',
+  'Mobilize crew': 'Get the team, tools and passes on site and ready to start.',
+  'Install cable trays': 'Mount the trays along the approved route and earth them.',
+  'Terminate cables': 'Strip, lug and land every cable. Tag both ends.',
+  'Loop check': 'Prove each signal from field device to panel.',
+  'Pre-commissioning tests': 'Run insulation, continuity and function tests before power on.',
+  'Customer witness test': 'Repeat the key tests with the customer watching and get sign off.',
+  'As-built drawings': 'Mark up the drawings with every change made on site.',
+  'Turnover documents': 'Hand over manuals, test reports and as-built drawings.',
+  'Book crew transport': 'Arrange the van and driver for the first week.',
+  'Issue PPE and site passes': 'Give out hard hats, boots and the customer gate passes.',
+  'Brief crew on site rules': 'Go over the customer house rules and emergency exits.',
+  'Confirm delivery date with vendor': 'Call the vendor. Get a firm date for the delayed parts.',
+  'Review cost entries for September': 'Check every entry against its budget line before month end.',
+  'Update phase dates': 'Put in the actual start and end of the phases that moved.',
+  'Send progress report to customer': 'Email the weekly report with photos and next steps.',
+  'Close out punch list': 'Fix the open items from the walkdown and get them signed.',
+}

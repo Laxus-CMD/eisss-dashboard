@@ -1,0 +1,22 @@
+/* Budget ledger motion: rows arrive, edits mark their row, the totals settle. Short and quiet, never decoration. */
+.bud-row { animation: bud-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.bud-row > td, .bud-row > div { transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes bud-in { from { opacity: 0; translate: 0 6px; } }
+
+/* The accent along an edited or open row grows from its top. */
+.bud-accent { transform-origin: top; animation: bud-accent 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes bud-accent { from { transform: scaleY(0); } }
+
+/* Pending notes drop in under the amount they describe. */
+.bud-note { animation: bud-note 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes bud-note { from { opacity: 0; translate: 0 -4px; } }
+
+/* The total settles in when it changes; the allocation bar and share meters slide to their new width. */
+.bud-tick { animation: bud-tick 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes bud-tick { from { opacity: 0.35; translate: 0 2px; } }
+.bud-bar > span { transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bud-row, .bud-accent, .bud-note, .bud-tick { animation: none; }
+  .bud-bar > span, .bud-row > td, .bud-row > div { transition: none; }
+}
