@@ -1,166 +1,180 @@
-// The last step of the project form: budget lines, each with its account and cost center.
-import { Pencil, Search, Trash2 } from 'lucide-react'
+// Budget: an overview of the total and its CapEx and OpEx split, then a typeset ledger of lines. Lines are added
+// and changed in the line editor, which marks the row it came from. In Edit, every line that differs from the saved
+// project carries its pending change under the amount, and the overview carries the net change for the project.
+// A line with cost entries keeps its place: it cannot be removed, only its amount changed.
+import { ChevronDown, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { cn } from '../../../lib'
-import { ACCOUNT_TYPE_ORDER, BUDGET_GROUPS, DEPARTMENT_GROUPS, type BudgetLine, type CapOp } from '../../model'
-import { actualsByLine, budgetHealth, peso, sum, type Errors } from '../../rules'
-import { nameOf, uid } from '../../store'
-import { Field, Note, Status, Tile, IconBtn } from '../../ui'
-import Picker from '../../../components/Picker'
+import { type BudgetLine, type Db } from '../../model'
+import { actualsByLine, budgetHealth, peso, sum } from '../../rules'
+import { IconBtn, Note, Status } from '../../ui'
+import { LineEditor } from './LineEditor'
+import { InUse, ledgerOf, namesOf, Overview, PendingNote, pct, signed, TypePill } from './BudgetParts'
 import type { StepProps } from './Steps'
+import './budget.css'
 
-function PickList<T extends { id: string }>({ label, items, group, groupOrder, text, value, onPick, error }: { label: string; items: T[]; group: (x: T) => string; groupOrder: readonly string[]; text: (x: T) => string; value: string; onPick: (id: string) => void; error?: string }) {
-  const [q, setQ] = useState('')
-  const needle = q.trim().toLowerCase()
-  const found = items.filter((x) => text(x).toLowerCase().includes(needle)).slice(0, 30)
-  const groups = [...groupOrder, ...new Set(found.map(group).filter((g) => !groupOrder.includes(g)))].map((g) => [g, found.filter((x) => group(x) === g)] as const).filter(([, l]) => l.length)
-  const chosen = items.find((x) => x.id === value)
-  return (
-    <div>
-      <p className="label">{label} <span className="text-late">*</span></p>
-      {chosen ? (
-        <div className="flex min-h-9 items-center justify-between gap-2 rounded-box border border-ink bg-card px-3 py-2">
-          <span className="min-w-0 truncate">{text(chosen)}</span>
-          <button type="button" onClick={() => onPick('')} className="text-sm font-medium text-mute hover:text-ink">Change</button>
-        </div>
-      ) : (
-        <div className={cn('rounded-box border bg-card', error ? 'border-late' : 'border-field')}>
-          <div className="relative border-b border-line">
-            <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-            <input type="search" aria-label={`Search ${label.toLowerCase()}`} placeholder="Search code or name" value={q} onChange={(e) => setQ(e.target.value)} className="ctl w-full rounded-t-box bg-transparent pl-8 pr-3 outline-none max-md:text-base" />
-          </div>
-          <div role="listbox" aria-label={label} className="max-h-48 overflow-y-auto p-1">
-            {groups.map(([g, list]) => (
-              <div key={g} role="group" aria-label={g}>
-                <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-mute">{g}</p>
-                {list.map((x) => <button key={x.id} type="button" role="option" aria-selected={false} onClick={() => { onPick(x.id); setQ('') }} className="block w-full truncate rounded-mark px-2 py-2 text-left text-sm hover:bg-side">{text(x)}</button>)}
-              </div>
-            ))}
-            {!found.length && <p className="px-2 py-3 text-center text-sm text-mute">No match</p>}
-          </div>
-        </div>
-      )}
-      {error && <p className="mt-1 text-sm text-late">{error}</p>}
-    </div>
-  )
-}
+const Code = ({ x }: { x?: { code: string; name: string } }) => x
+  ? <><span className="num block text-xs font-medium tracking-wide text-mute">{x.code}</span><span className="block">{x.name}</span></>
+  : <span className="text-mute">—</span>
 
-export function StepBudget({ d, set, e, db, view, projectId }: StepProps & { view: boolean; projectId?: string }) {
-  const [line, setLine] = useState<{ categoryId: string; accountId: string; costCenterId: string; capop: CapOp | ''; amount: string }>({ categoryId: '', accountId: '', costCenterId: '', capop: '', amount: '' })
-  const [err, setErr] = useState<Errors>({})
-  const [editing, setEditing] = useState<{ id: string; value: string; error: string } | null>(null)
+export function Budget({ d, set, e, db, view, projectId }: StepProps & { view: boolean; projectId?: string }) {
+  const [editor, setEditor] = useState<{ id?: string } | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
   const actuals = useMemo(() => actualsByLine(db), [db])
-  const chain = (accountId: string) => db.woAccounts.find((w) => w.id === db.accounts.find((a) => a.id === accountId)?.woAccountId)?.categoryId
-  const accounts = db.accounts.filter((a) => chain(a.id) === line.categoryId)
-
-  const addLine = () => {
-    const x: Errors = {}
-    if (!line.categoryId) x.categoryId = 'Work order category is required.'
-    if (!line.accountId) x.accountId = 'Chart of account is required.'
-    if (!line.costCenterId) x.costCenterId = 'Cost center is required.'
-    if (!line.capop) x.capop = 'Category is required.'
-    if (line.amount.trim() === '' || isNaN(Number(line.amount))) x.amount = 'Enter a valid amount.'
-    else if (Number(line.amount) < 0) x.amount = 'Amount cannot be negative.'
-    if (!d.woType) x.amount = 'Work order type is required.'
-    if (!d.paymentTerms) x.amount = 'Payment terms is required.'
-    if (!x.amount && d.budgets.some((b) => b.categoryId === line.categoryId && b.accountId === line.accountId && b.costCenterId === line.costCenterId && b.capop === line.capop)) x.amount = 'This line already exists. Change its amount instead.'
-    setErr(x)
-    if (Object.keys(x).length) return
-    set({ budgets: [...d.budgets, { id: uid('bud'), categoryId: line.categoryId, accountId: line.accountId, costCenterId: line.costCenterId, capop: line.capop as CapOp, amount: Number(line.amount) }] })
-    setLine({ categoryId: line.categoryId, accountId: '', costCenterId: '', capop: line.capop, amount: '' })
-  }
-  const commitEdit = () => {
-    if (!editing) return
-    const v = editing.value.trim()
-    if (v === '' || isNaN(Number(v))) return setEditing({ ...editing, error: 'Enter a valid amount.' })
-    if (Number(v) < 0) return setEditing({ ...editing, error: 'Amount cannot be negative.' })
-    set({ budgets: d.budgets.map((b) => (b.id === editing.id ? { ...b, amount: Number(v) } : b)) })
-    setEditing(null)
-  }
-
-  const total = sum(d.budgets, (b) => b.amount)
-  const capex = sum(d.budgets.filter((b) => b.capop === 'CapEx'), (b) => b.amount)
+  const used = (b: BudgetLine) => db.entries.some((x) => x.budgetId === b.id)
+  const l = ledgerOf(d, db, projectId, view)
   const spent = sum(d.budgets, (b) => actuals.get(b.id) ?? 0)
-  const cat = (b: BudgetLine) => db.categories.find((c) => c.id === b.categoryId)
-  const grouped = BUDGET_GROUPS.map((g) => {
-    const lines = d.budgets.filter((b) => cat(b)?.group === g)
-    const cats = [...new Set(lines.map((b) => b.categoryId))].map((cid) => ({ cid, lines: lines.filter((b) => b.categoryId === cid) }))
-    return { g, lines, cats }
-  }).filter((x) => x.lines.length)
+  const money = view && !!projectId
+  const editing = editor?.id ? d.budgets.find((b) => b.id === editor.id) : undefined
+  const revert = (b: BudgetLine) => set({ budgets: d.budgets.map((x) => (x.id === b.id ? l.savedById.get(b.id)! : x)) })
+  const restore = (b: BudgetLine) => set({ budgets: [...d.budgets, b] })
+  const remove = (b: BudgetLine) => set({ budgets: d.budgets.filter((x) => x.id !== b.id) })
+
+  // Edit, then undo or remove, always in the same three places so the eye finds them on every row.
+  const tools = (b: BudgetLine) => {
+    const n = namesOf(db, b)
+    const c = l.change(b)
+    return (
+      <span className="flex justify-end gap-1">
+        <IconBtn label={`Edit ${n.label}`} onClick={() => setEditor({ id: b.id })}><Pencil size={14} /></IconBtn>
+        {c?.kind === 'changed' ? <IconBtn label={`Undo changes to ${n.label}`} onClick={() => revert(b)}><RotateCcw size={14} /></IconBtn> : <span aria-hidden className="size-9" />}
+        {used(b) ? <span aria-hidden className="size-9" /> : <IconBtn label={`Remove ${n.label}`} onClick={() => remove(b)}><Trash2 size={14} /></IconBtn>}
+      </span>
+    )
+  }
+  const state = (b: BudgetLine) => {
+    const c = l.change(b)
+    return (
+      <span className="flex flex-wrap items-center gap-1">
+        {c?.kind === 'new' && <span className="rounded-full bg-accent-bg px-2 py-1 text-xs font-medium leading-none text-accent">New</span>}
+        {c?.kind === 'changed' && <span className="rounded-full bg-accent-bg px-2 py-1 text-xs font-medium leading-none text-accent">Edited</span>}
+        {used(b) && <InUse />}
+      </span>
+    )
+  }
+  const largestName = l.largest ? namesOf(db, l.largest).category?.name ?? '' : ''
 
   return (
-    <div className="grid gap-5">
-      <div className={cn('grid gap-3', view && projectId ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3')}>
-        <Tile label="Total" value={peso(total)} />
-        <Tile label="CapEx" value={peso(capex)} />
-        <Tile label="OpEx" value={peso(total - capex)} />
-        {view && projectId && <Tile label="Spent" value={peso(spent)} note="Approved cost entries" />}
-        {view && projectId && <Tile label="Remaining" value={peso(total - spent)} tone={total - spent < 0 ? 'late' : undefined} />}
-      </div>
-      {!view && (
-        <section aria-label="Add a budget line" className="rounded-box border border-line bg-card p-3 sm:p-4">
-          <h3 className="mb-3 font-semibold">Add a budget line</h3>
-          <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Work Order Category" required error={err.categoryId}>
-              {(p) => (
-                <Picker {...p} value={line.categoryId} onChange={(ev) => setLine({ ...line, categoryId: ev.target.value, accountId: '' })} className="input">
-                  <option value="">Select…</option>
-                  {BUDGET_GROUPS.map((g) => <optgroup key={g} label={g}>{db.categories.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>)}
-                </Picker>
-              )}
-            </Field>
-            <Field label="Category" required error={err.capop}>
-              {(p) => <Picker {...p} value={line.capop} onChange={(ev) => setLine({ ...line, capop: ev.target.value as CapOp })} className="input"><option value="">Select…</option><option>CapEx</option><option>OpEx</option></Picker>}
-            </Field>
-            {line.categoryId ? (
-              <PickList label="Chart of Account" items={accounts} group={(a) => a.type} groupOrder={ACCOUNT_TYPE_ORDER} text={(a) => `${a.code} ${a.name}`} value={line.accountId} onPick={(v) => setLine({ ...line, accountId: v })} error={err.accountId} />
-            ) : <div><p className="label">Chart of Account <span className="text-late">*</span></p><p className={cn('rounded-box border border-dashed px-3 py-3 text-sm text-mute', err.accountId ? 'border-late' : 'border-silver')}>Pick a work order category first.</p>{err.accountId && <p className="mt-1 text-sm text-late">{err.accountId}</p>}</div>}
-            <PickList label="Cost Center" items={db.costCenters} group={(c) => c.department} groupOrder={DEPARTMENT_GROUPS} text={(c) => `${c.code} ${c.name}`} value={line.costCenterId} onPick={(v) => setLine({ ...line, costCenterId: v })} error={err.costCenterId} />
-            <Field label="Amount" required error={err.amount}>
-              {(p) => <input {...p} inputMode="decimal" value={line.amount} onChange={(ev) => setLine({ ...line, amount: ev.target.value })} className="input num" placeholder="0.00" />}
-            </Field>
-            <div className="flex items-end"><button type="button" className="btn-main w-full md:w-auto" onClick={addLine}>Add to budget</button></div>
-          </div>
-        </section>
-      )}
-      {e.budgets && <Note tone="late">{e.budgets}</Note>}
-      {grouped.length === 0 ? <p className="rounded-box border border-dashed border-silver px-4 py-8 text-center text-mute">No budget lines yet.</p> : grouped.map(({ g, lines, cats }) => (
-        <section key={g} aria-label={g} className="rounded-box border border-line bg-card">
-          <div className="flex items-center justify-between border-b border-line px-3 py-2"><h3 className="font-semibold">{g}</h3><span className="num font-semibold">{peso(sum(lines, (b) => b.amount))}</span></div>
-          {cats.map(({ cid, lines: ls }) => (
-            <div key={cid} className="border-b border-line px-3 py-2 last:border-0">
-              <div className="flex items-center justify-between text-sm"><span className="font-medium">{nameOf.category(db, cid)}</span><span className="num text-mute">Subtotal {peso(sum(ls, (b) => b.amount))}</span></div>
-              <ul className="mt-1">
-                {ls.map((b) => {
-                  const spentLine = actuals.get(b.id) ?? 0
-                  const h = budgetHealth(b.amount, spentLine, db.settings)
+    <div className="grid gap-8">
+      <Overview l={l} money={money} spent={spent} largestName={largestName} />
+
+      <section aria-labelledby="budget-lines" className="grid gap-4">
+        <div className="flex items-center justify-between gap-3 bg-card max-md:sticky max-md:top-0 max-md:z-10 max-md:py-2">
+          <h3 id="budget-lines" className="text-base font-semibold">Budget lines <span className="num ml-1 font-normal text-mute">{d.budgets.length}</span></h3>
+          {!view && <button type="button" className="btn" onClick={() => setEditor({})}><Plus size={15} aria-hidden />Add budget line</button>}
+        </div>
+        {e.budgets && <div data-error tabIndex={-1} className="outline-none"><Note tone="late">{e.budgets}</Note></div>}
+
+        {d.budgets.length === 0 ? <p className="rounded-box border border-dashed border-line px-4 py-6 text-center text-sm text-mute">No budget lines yet. Add budget line opens the line editor.</p> : (
+          <>
+            <table className="w-full border-collapse text-sm max-md:hidden">
+              <caption className="sr-only">Budget lines</caption>
+              <colgroup><col className="w-[26%]" /><col className="w-[20%]" /><col className="w-[17%]" /><col /><col />{money && <col />}<col /><col /></colgroup>
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-mute">
+                  <th scope="col" className="py-3 pl-4 pr-4 font-medium">Budget line</th>
+                  <th scope="col" className="py-3 pr-4 font-medium">Account</th>
+                  <th scope="col" className="py-3 pr-4 font-medium">Cost center</th>
+                  <th scope="col" className="py-3 pr-4 font-medium">Type</th>
+                  <th scope="col" className="py-3 pr-4 font-medium">Status</th>
+                  {money && <th scope="col" className="py-3 pr-4 font-medium">Spent</th>}
+                  <th scope="col" className="py-3 pr-2 text-right font-medium">Amount</th>
+                  <th scope="col" className="w-px py-3"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.budgets.map((b) => {
+                  const n = namesOf(db, b)
+                  const c = l.change(b)
+                  const on = editing?.id === b.id
+                  const top = l.largest?.id === b.id
                   return (
-                    <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-                      <span className="min-w-0 flex-1"><span className="block truncate">{nameOf.account(db, b.accountId)}</span><span className="text-xs text-mute">{nameOf.cc(db, b.costCenterId)} · {b.capop}</span></span>
-                      {view && projectId && <span className="flex items-center gap-2"><span className="num text-xs text-mute">Spent {peso(spentLine)}</span><Status s={h} /></span>}
-                      {editing?.id === b.id ? (
-                        <span className="flex items-center gap-1">
-                          <input aria-label="Amount" autoFocus inputMode="decimal" value={editing.value} aria-invalid={!!editing.error} onChange={(ev) => setEditing({ ...editing, value: ev.target.value, error: '' })} onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); commitEdit() } if (ev.key === 'Escape') setEditing(null) }} className="input num w-32" />
-                          <button type="button" className="btn" onClick={commitEdit}>Save</button>
-                          {editing.error && <span className="w-full text-right text-late">{editing.error}</span>}
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1">
-                          <span className="num font-medium">{peso(b.amount)}</span>
-                          {!view && <IconBtn label="Change amount" onClick={() => setEditing({ id: b.id, value: String(b.amount), error: '' })}><Pencil size={14} /></IconBtn>}
-                          {!view && (db.entries.some((x) => x.budgetId === b.id)
-                            ? <span className="text-xs text-mute" title="It has cost entries">In use</span>
-                            : <IconBtn label="Remove line" onClick={() => set({ budgets: d.budgets.filter((x) => x.id !== b.id) })}><Trash2 size={14} /></IconBtn>)}
-                        </span>
-                      )}
-                    </li>
+                    <tr key={b.id} data-pending={c ? '' : undefined} aria-current={on ? 'true' : undefined}
+                      className={cn('bud-row border-b border-line/70 align-top', on ? '[&>td]:bg-accent-bg/50' : c ? '[&>td]:bg-accent-bg/20 hover:[&>td]:bg-accent-bg/30' : 'hover:[&>td]:bg-paper/70')}>
+                      <td className="relative py-4 pl-4 pr-4">
+                        {(on || c) && <span aria-hidden className="bud-accent absolute inset-y-3 left-0 w-1 rounded-full bg-accent" />}
+                        <span className="block font-medium">{n.category?.name ?? '—'}</span>
+                        <span className="text-xs text-mute">{n.category?.group}</span>
+                      </td>
+                      <td className="py-4 pr-4"><Code x={n.account} /></td>
+                      <td className="py-4 pr-4"><Code x={n.cc} /></td>
+                      <td className="py-4 pr-4"><TypePill t={b.capop} /></td>
+                      <td className="py-4 pr-4">{state(b)}</td>
+                      {money && <td className="py-4 pr-4"><span className="flex items-center gap-2"><span className="num text-xs text-mute">{peso(actuals.get(b.id) ?? 0, true)}</span><Status s={budgetHealth(b.amount, actuals.get(b.id) ?? 0, db.settings)} /></span></td>}
+                      <td className="whitespace-nowrap py-4 pr-2 text-right">
+                        <span className={cn('num block font-semibold', top && 'text-base')}>{peso(b.amount, true)}</span>
+                        <PendingNote c={c} />
+                        {!c && <span className="num mt-1 flex items-center justify-end gap-2 text-xs text-mute" title={`${pct(b.amount, l.total)}% of the total budget`}>
+                          <span aria-hidden className="bud-bar flex h-1 w-12 overflow-hidden rounded-full bg-line"><span className={top ? 'bg-ink' : 'bg-silver'} style={{ width: `${l.largest ? (b.amount / l.largest.amount) * 100 : 0}%` }} /></span>
+                          {top ? 'Largest · ' : ''}{pct(b.amount, l.total)}%
+                        </span>}
+                      </td>
+                      <td className="py-3 pl-2 pr-2">{!view && tools(b)}</td>
+                    </tr>
                   )
                 })}
-              </ul>
-            </div>
-          ))}
-        </section>
-      ))}
+              </tbody>
+            </table>
+
+            <ul aria-label="Budget lines" className="divide-y divide-line border-y border-line md:hidden">
+              {d.budgets.map((b) => {
+                const n = namesOf(db, b)
+                const c = l.change(b)
+                const shown = open === b.id
+                return (
+                  <li key={b.id} className={cn('bud-row relative', (c || editing?.id === b.id) && 'bg-accent-bg/20')}>
+                    {c && <span aria-hidden className="bud-accent absolute inset-y-3 left-0 w-1 rounded-full bg-accent" />}
+                    <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : b.id)} className="flex w-full items-start gap-3 py-4 pl-3 pr-1 text-left">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{n.category?.name ?? '—'}</span>
+                        <span className="mt-2 block"><TypePill t={b.capop} /></span>
+                      </span>
+                      <span className="text-right">
+                        <span className="num block text-base font-semibold">{peso(b.amount, true)}</span>
+                        <PendingNote c={c} />
+                      </span>
+                      <ChevronDown size={16} aria-hidden className={cn('mt-1 shrink-0 text-mute transition-transform', shown && 'rotate-180')} />
+                    </button>
+                    {shown && (
+                      <div className="bud-note grid gap-3 pb-4 pl-3 pr-1 text-sm">
+                        <dl className="grid grid-cols-2 gap-3">
+                          <div><dt className="text-xs text-mute">Account</dt><dd><Code x={n.account} /></dd></div>
+                          <div><dt className="text-xs text-mute">Cost center</dt><dd><Code x={n.cc} /></dd></div>
+                          <div className="col-span-2"><dt className="text-xs text-mute">Status</dt><dd className="mt-1">{state(b)}{!c && !used(b) && <span className="text-mute">{pct(b.amount, l.total)}% of the budget</span>}</dd></div>
+                        </dl>
+                        {!view && (
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" className="btn" onClick={() => setEditor({ id: b.id })}><Pencil size={14} aria-hidden />Edit line</button>
+                            {c?.kind === 'changed' && <button type="button" className="btn" onClick={() => revert(b)}><RotateCcw size={14} aria-hidden />Undo</button>}
+                            {!used(b) && <button type="button" className="btn" onClick={() => remove(b)}><Trash2 size={14} aria-hidden />Remove</button>}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+
+        {l.removed.length > 0 && (
+          <div aria-label="Removed lines" role="group" className="bud-note rounded-box border border-dashed border-line px-4 py-3">
+            <p className="text-xs font-medium text-mute">Removed in this edit. Restore a line to keep it.</p>
+            <ul className="mt-2 grid gap-2">
+              {l.removed.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  <span className="min-w-0 flex-1 text-mute line-through">{namesOf(db, b).category?.name} · {namesOf(db, b).label}</span>
+                  <span className="num font-medium text-accent">{signed(-b.amount)} pending</span>
+                  <button type="button" className="text-sm font-medium underline underline-offset-4" onClick={() => restore(b)}>Restore</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {editor && <LineEditor d={d} set={set} db={db as Db} line={editing} saved={editing ? l.savedById.get(editing.id) : undefined} inUse={!!editing && used(editing)} onClose={() => setEditor(null)} />}
     </div>
   )
 }

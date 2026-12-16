@@ -25,6 +25,8 @@ export default {
         soon: { DEFAULT: c('soon'), bg: c('soon-bg'), mark: c('soon-mark') },
         good: { DEFAULT: c('good'), bg: c('good-bg'), mark: c('good-mark') },
         info: { DEFAULT: c('info'), bg: c('info-bg') },
+        capex: { DEFAULT: c('capex'), bg: c('capex-bg'), mark: c('capex-mark') },
+        opex: { DEFAULT: c('opex'), bg: c('opex-bg'), mark: c('opex-mark') },
       },
       fontFamily: { sans: [...type.family] },
       // Arriving things slow to a stop. Nothing bounces.

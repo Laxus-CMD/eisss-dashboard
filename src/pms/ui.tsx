@@ -184,7 +184,7 @@ export function Table<T>({ rows, cols, rowKey, onOpen, empty = 'Nothing matches.
 // ---------- Panels ----------
 
 /** A panel from the right. Escape, the close button and the backdrop close it. */
-export function Sheet({ open, title, sub, onClose, children, footer, wide }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Sheet({ open, title, sub, onClose, children, footer, wide, className }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -194,7 +194,7 @@ export function Sheet({ open, title, sub, onClose, children, footer, wide }: { o
   }, [open])
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
-    <dialog ref={ref} aria-label={title} className={cn('sheet', wide && '!max-w-[920px]')} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <dialog ref={ref} aria-label={title} className={cn('sheet', wide && '!max-w-[920px]', className)} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {open && (
         <div className="flex h-full flex-col">
           <div className="flex items-start justify-between gap-3 border-b border-line bg-card px-4 py-3 sm:px-6">
