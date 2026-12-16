@@ -138,8 +138,8 @@ export function ProjectTasks() {
   )
 }
 
-// Only trouble gets a color: a small dot on the folder. A project on track stays plain.
-const FLAG: Partial<Record<ScheduleHealth, string>> = { Overdue: 'bg-late', 'At risk': 'bg-soon' }
+// The folder takes the project's health color, so the list can be scanned by color before reading a name.
+const FOLDER: Record<ScheduleHealth, string> = { Overdue: 'text-late', 'At risk': 'text-soon', 'On track': 'text-good', Complete: 'text-good', 'No tasks': 'text-mute', 'No due dates': 'text-mute' }
 
 /**
  * One project's line, read at a glance: the folder's color is its health, the strip is its open work by urgency, the
@@ -156,10 +156,7 @@ function Header({ g, open, toggle, add }: { g: Shown; open: boolean; toggle: () 
           <button type="button" aria-expanded={open} onClick={toggle} className="flex min-w-0 flex-1 items-center gap-3 rounded-box text-left">
             <span className="flex shrink-0 items-center gap-2">
               <ChevronRight size={16} aria-hidden className={cn('text-mute transition-transform duration-200', open && 'rotate-90')} />
-              <span className="relative">
-                <Icon size={20} aria-hidden className={cn('transition-colors', open ? 'text-ink' : 'text-mute')} strokeWidth={1.75} />
-                {FLAG[x.health] && <span aria-hidden className={cn('absolute -right-1 -top-1 size-2 rounded-full ring-2 ring-card', FLAG[x.health])} />}
-              </span>
+              <Icon size={20} aria-hidden className={FOLDER[x.health]} fill="currentColor" fillOpacity={0.15} strokeWidth={1.75} />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-base font-semibold">{p.name}</span>
