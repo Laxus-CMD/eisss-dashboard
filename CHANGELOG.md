@@ -12,6 +12,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - The Dashboard has two new views that show charts first. Executives and administrators get the Overview: sales, pipeline, projects and money to collect. Everyone else gets My work: their projects, what needs them and what is due next. Administrators can switch between the two. Projects now has saved views and a detail pane in place of the status menu. (#4) (449879c)
 - Every page has more room and one shared look, with one color for each part of the business. The performance chart switches between sales and billing. Projects shows phases as steps, filters by class and manager and has a menu on each row. Purchasing and payment requests show how far their approval has got. (#16) (3e7e0a8)
 - dashboard: Show each project's current stage and chart the four headline figures (#17) (6821ace)
+- tasks: One task list grouped by project, with subtasks and schedule health (#19) (485b445)
 
 ### Changed
 
