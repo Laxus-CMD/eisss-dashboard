@@ -3,7 +3,7 @@ import { useState, type ReactElement } from 'react'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { asOf } from '../../data/mockData'
 import { STAGES, TERRITORIES, type Slug, type Stage } from '../../data/salesData'
-import { cn, daysBetween, formatDay } from '../../lib'
+import { cn, daysBetween, formatDay, stillMotion } from '../../lib'
 import { byStage, daysInStage, isSlow, monthly, pesos, reached, short, SLOW_DAYS, type Pursuit } from '../../sales'
 import { COLOR } from './PhMap'
 import { Card } from '../Card'
@@ -85,7 +85,7 @@ export function MonthlyBooked({ slug, hot, onHot, month, onMonth, className }: {
                 return <Tip title={d.label} rows={[...(slug ? [] : series.map((t): [string, string, string] => [t.name, short(d[t.slug]), COLOR[t.slug]])), ['Booked', short(d.booked)], ['Target', short(d.target)], ['Of target', `${Math.round((d.booked / d.target) * 100)}%`]]} />
               }} />
               {series.map((t) => (
-                <Bar key={t.slug} dataKey={t.slug} stackId="a" fill={COLOR[t.slug]} stroke={CARD} strokeWidth={slug ? 0 : 2} radius={slug ? [4, 4, 0, 0] : 0} maxBarSize={44} isAnimationActive={false}>
+                <Bar key={t.slug} dataKey={t.slug} stackId="a" fill={COLOR[t.slug]} stroke={CARD} strokeWidth={slug ? 0 : 2} radius={slug ? [4, 4, 0, 0] : 0} maxBarSize={44} isAnimationActive={!stillMotion()} animationDuration={600}>
                   {data.map((d) => <Cell key={d.key} fillOpacity={(hot && hot !== t.slug) || (month && month !== d.key) ? 0.25 : 1} />)}
                 </Bar>
               ))}
@@ -145,7 +145,7 @@ export function Ageing({ list, color, onOpen }: { list: Pursuit[]; color: string
               const d = payload?.[0]?.payload as (typeof data)[number] | undefined
               return active && d ? <Tip title={d.name} rows={[['Customer', d.account], ['Stage', STAGES.find((s) => s.id === d.stage)!.label], ['In stage', `${d.days} days`], ['Pipeline', pesos(d.value)]]} /> : null
             }} />
-            <Scatter data={data} isAnimationActive={false} onClick={(d: { id?: string }) => d.id && onOpen(d.id)} style={{ cursor: 'pointer' }} shape={(p: { cx?: number; cy?: number; payload?: (typeof data)[number] }) => (
+            <Scatter data={data} isAnimationActive={!stillMotion()} animationDuration={600} onClick={(d: { id?: string }) => d.id && onOpen(d.id)} style={{ cursor: 'pointer' }} shape={(p: { cx?: number; cy?: number; payload?: (typeof data)[number] }) => (
               <g data-dot={p.payload?.id}>
                 <circle cx={p.cx} cy={p.cy} r={16} fill="transparent" />
                 <circle cx={p.cx} cy={p.cy} r={8} fill={p.payload?.slow ? color : CARD} stroke={color} strokeWidth={2.5} />
@@ -243,7 +243,7 @@ export function ValueHistory({ p, color }: { p: Pursuit; color: string }) {
               return active && d ? <Tip title={d.text} rows={[['Date', formatDay(d.on)], ['Value', pesos(d.sent)]]} /> : null
             }} />
             {ordered > 0 && <ReferenceLine y={ordered} stroke={INK} strokeDasharray="4 4" />}
-            <Line type="stepAfter" dataKey="sent" stroke={color} strokeWidth={2.5} dot={{ r: 5, fill: color, stroke: CARD, strokeWidth: 2 }} activeDot={{ r: 7 }} isAnimationActive={false} />
+            <Line type="stepAfter" dataKey="sent" stroke={color} strokeWidth={2.5} dot={{ r: 5, fill: color, stroke: CARD, strokeWidth: 2 }} activeDot={{ r: 7 }} isAnimationActive={!stillMotion()} animationDuration={600} />
           </ComposedChart>
       </Plot>
     </Card>

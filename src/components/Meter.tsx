@@ -8,7 +8,7 @@ export function Meter({ value, plan, color = 'rgb(var(--ink))', label, thick }: 
   return (
     <span role="img" aria-label={label} title={label} className={cn('relative block w-full rounded-full', thick ? 'h-3' : 'h-2')}>
       <span className="absolute inset-0 rounded-full opacity-15" style={{ background: color }} />
-      {value > 0 && <span className="absolute inset-y-0 left-0 min-w-2 rounded-full" style={{ width: share(value), background: color }} />}
+      {value > 0 && <span className="grow-in absolute inset-y-0 left-0 min-w-2 rounded-full" style={{ width: share(value), background: color }} />}
       {plan !== undefined && <span aria-hidden className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-ink ring-2 ring-card" style={{ left: share(plan) }} />}
     </span>
   )
@@ -20,7 +20,7 @@ const words = (parts: Part[]) => parts.map((p) => `${p.name}: ${p.text}`).join('
 /** One whole, split into parts. A part at zero draws nothing. */
 export function Parts({ parts }: { parts: Part[] }) {
   return (
-    <span role="img" aria-label={words(parts)} className="flex h-2 gap-1">
+    <span role="img" aria-label={words(parts)} className="grow-in flex h-2 gap-1">
       {parts.filter((p) => p.value > 0).map((p) => <span key={p.name} title={`${p.name}: ${p.text}`} className="h-full min-w-2 rounded-full" style={{ flexGrow: p.value, flexBasis: 0, background: p.color }} />)}
     </span>
   )
@@ -49,7 +49,7 @@ export function Ring({ parts, value, caption }: { parts: Part[]; value: string; 
   let from = 0
   return (
     <div className="relative size-40 shrink-0">
-      <svg viewBox="0 0 120 120" role="img" aria-label={words(parts)} className="size-full -rotate-90">
+      <svg viewBox="0 0 120 120" role="img" aria-label={words(parts)} className="ring-in size-full -rotate-90">
         <circle cx="60" cy="60" r={r} fill="none" stroke="rgb(var(--line))" strokeOpacity={shown.length ? 0 : 1} strokeWidth="14" />
         {shown.map((p) => {
           const len = (p.value / total) * round, at = from

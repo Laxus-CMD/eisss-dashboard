@@ -8,6 +8,7 @@ import { shortPeso } from '../../pms/rules'
 import { Meter } from '../Meter'
 import { pct } from './figures'
 import type { Metrics } from './metrics'
+import CountUp from '../CountUp'
 
 export const STATE_DOT: Record<HealthState, string> = { Critical: 'bg-late', 'At risk': 'bg-soon-mark', Healthy: 'bg-silver' }
 const LATE = 'rgb(var(--late))', INK = 'rgb(var(--ink))'
@@ -29,9 +30,9 @@ function Columns({ items, line }: { items: (Cell & { value: number; text: string
   const max = Math.max(line ?? 0, ...items.map((x) => x.value)) || 1
   return (
     <span role="img" aria-label={items.map((x) => `${x.name}: ${x.text}`).join(', ')} className={cn('relative flex h-9 items-end sm:h-12 border-b border-line', items.length > 12 ? 'gap-px' : 'gap-1')}>
-      {items.map((x) => (
+      {items.map((x, i) => (
         <span key={x.key} title={`${x.name}: ${x.text}`} className="flex h-full min-w-0 max-w-5 flex-1 items-end">
-          <span className="w-full rounded-t-mark" style={{ height: x.value > 0 ? `${Math.max(6, (x.value / max) * 100)}%` : 0, background: x.late ? LATE : INK }} />
+          <span className="grow-up w-full rounded-t-mark" style={{ height: x.value > 0 ? `${Math.max(6, (x.value / max) * 100)}%` : 0, background: x.late ? LATE : INK, animationDelay: `${Math.min(i, 12) * 30}ms` }} />
         </span>
       ))}
       {line !== undefined && <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-mute" style={{ bottom: `${(line / max) * 100}%` }} />}
@@ -43,7 +44,7 @@ function Columns({ items, line }: { items: (Cell & { value: number; text: string
 function Dial({ value, plan }: { value: number; plan: number }) {
   const r = 20, round = 2 * Math.PI * r, label = `${pct(value)} of phases complete, plan ${pct(plan)} by today`
   return (
-    <svg viewBox="0 0 48 48" role="img" aria-label={label} className="size-20 -rotate-90 sm:size-28">
+    <svg viewBox="0 0 48 48" role="img" aria-label={label} className="ring-in size-20 -rotate-90 sm:size-28">
       <title>{label}</title>
       <circle cx="24" cy="24" r={r} fill="none" stroke="rgb(var(--line))" strokeWidth="5" />
       {value > 0 && <circle cx="24" cy="24" r={r} fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${value * round} ${round}`} />}
@@ -109,12 +110,12 @@ export default function KpiCards({ m, projects, bills, profit }: { m: Metrics; p
   const list = [...figuresFor(m, projects, bills), ...(profit ? profitFigures(profit, bills) : [])]
   if (!list.length) return null
   return (
-    <ul aria-label="Summary" className={cn('grid gap-3 sm:gap-5', list.length > 1 && 'grid-cols-2', { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-6 lg:[&>*]:col-span-2 lg:[&>:nth-child(n+4)]:col-span-3', 6: 'lg:grid-cols-3' }[list.length])}>
+    <ul aria-label="Summary" className={cn('stagger grid gap-3 sm:gap-5', list.length > 1 && 'grid-cols-2', { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-6 lg:[&>*]:col-span-2 lg:[&>:nth-child(n+4)]:col-span-3', 6: 'lg:grid-cols-3' }[list.length])}>
       {list.map((x, i) => (
-        <li key={x.label} className={cn('surface relative flex flex-col !p-4 transition-colors hover:border-silver sm:!p-5', list.length % 2 === 1 && i === list.length - 1 && 'max-lg:col-span-2')}>
+        <li key={x.label} className={cn('surface lift relative flex flex-col !p-4 hover:border-silver sm:!p-5', list.length % 2 === 1 && i === list.length - 1 && 'max-lg:col-span-2')}>
           <a href={x.to} className="text-sm text-mute underline decoration-silver underline-offset-4 transition-colors after:absolute after:inset-0 hover:text-ink hover:decoration-ink">{x.label}</a>
           <span className="mt-auto flex items-end justify-between gap-3 pt-2 max-sm:flex-col max-sm:items-stretch sm:pt-3">
-            <span data-figure={x.label} className="num whitespace-nowrap text-2xl font-medium tracking-tight">{x.value}</span>
+            <span data-figure={x.label} className="num whitespace-nowrap text-2xl font-medium tracking-tight"><CountUp text={x.value} /></span>
             {/* Above the link, so the chart's own tooltips work. */}
             <span className="relative flex min-w-0 max-w-28 flex-1 flex-col sm:items-end [&>[role=img]]:max-w-full sm:[&>span]:w-full">{x.chart}</span>
           </span>
