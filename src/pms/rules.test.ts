@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Invoice, type Liquidation, type Phase, type User } from './model'
-import { budgetHealth, csvSafe, budgetLinesRemovedInUse, canMove, projectChildren, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, submitAllowed, timelineSummary, validateStep, type Draft } from './rules'
+import { amountOf, spanErrors, userDeleteBlocked, budgetHealth, csvSafe, budgetLinesRemovedInUse, canMove, projectChildren, nextNumber, poRoom, lastAdminBlocked, roleChangeBlocked, userManageBlocked, durationDays, invoiceStatus, journal, liquidationTotals, nextWoNumber, overlaps, rfpFigures, signers, submitAllowed, timelineSummary, validateStep, type Draft } from './rules'
 
 describe('timeline math', () => {
   it('counts both ends of a span', () => {
@@ -233,4 +233,26 @@ describe('submitAllowed', () => {
   it('refuses someone else', () => expect(submitAllowed(history, 'u2', none)).toBe(false))
   it('lets full access submit anything', () => expect(submitAllowed(history, 'u2', (p) => p === 'super.users')).toBe(true))
   it('allows a document with no recorded preparer', () => expect(submitAllowed([], 'u2', none)).toBe(true))
+})
+
+describe('what a form may save', () => {
+  it('reads an amount to the centavo and refuses anything without an end', () => {
+    expect(amountOf(' 12.345 ')).toBe(12.35)
+    expect(amountOf('0.001')).toBe(0)
+    for (const bad of ['', ' ', 'abc', '1,500', 'Infinity', '1e999']) expect(amountOf(bad)).toBeNaN()
+  })
+  it('needs both dates, in order', () => {
+    const span = (a: string, b: string) => spanErrors(['issued', 'Issue date', a], ['due', 'Due date', b])
+    expect(span('2026-01-02', '2026-01-02')).toEqual({})
+    expect(span('', '')).toEqual({ issued: 'Issue date is required.', due: 'Due date is required.' })
+    expect(span('2026-01-02', '2026-01-01')).toEqual({ due: 'Due date cannot be before the issue date.' })
+  })
+  it('keeps a user who is on any record, and lets an unused account go', () => {
+    const db = sampleData()
+    expect(userDeleteBlocked(db, db.entries[0]!.submittedBy)).toMatch(/Deactivate/)
+    expect(userDeleteBlocked(db, db.prs[0]!.history[0]!.by)).toMatch(/Deactivate/)
+    expect(userDeleteBlocked(db, 'new')).toBe('')
+    db.audit.unshift({ ...db.audit[0]!, userId: 'new' })
+    expect(userDeleteBlocked(db, 'new')).toMatch(/Deactivate/)
+  })
 })

@@ -2,7 +2,7 @@ import { HandCoins, Plus, Receipt, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { type LiqLine, type LiqStatus, type Liquidation } from '../model'
 import { today } from '../clock'
-import { liquidationTotals, nextNumber, submitAllowed, SUBMIT_WHY, peso, signers, sum } from '../rules'
+import { amountOf, liquidationTotals, nextNumber, submitAllowed, SUBMIT_WHY, peso, signers, sum } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, day, Dl, Field, History, MoneyInput, NewButton, Note, PageHead, SearchBox, Section, Sheet, Status, Table, Tile, Tiles, Toolbar, type Col, IconBtn } from '../ui'
 import Picker from '../../components/Picker'
@@ -110,13 +110,13 @@ function LiqForm({ onClose }: { onClose: () => void }) {
   const [lines, setLines] = useState<LiqLine[]>([])
   const [e, setE] = useState<Record<string, string>>({})
   const project = db.projects.find((p) => p.id === projectId)
-  const draft: Liquidation = { id: '', number: '', projectId, liquidatedFor: user.id, advance: Number(advance) || 0, lines, status: 'Draft', createdBy: user.id, history: [], rejectReason: '' }
+  const draft: Liquidation = { id: '', number: '', projectId, liquidatedFor: user.id, advance: amountOf(advance) || 0, lines, status: 'Draft', createdBy: user.id, history: [], rejectReason: '' }
   const t = liquidationTotals(draft)
   const up = (i: number, c: Partial<LiqLine>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...c } : l)))
   const save = (submit: boolean) => {
     const x: Record<string, string> = {}
     if (!projectId) x.project = 'Project is required.'
-    if (!(Number(advance) > 0)) x.advance = 'Enter the cash advance amount.'
+    if (!(amountOf(advance) > 0)) x.advance = 'Enter the cash advance amount.'
     if (!lines.length) x.lines = 'Add at least one receipt.'
     else if (lines.some((l) => !l.payee.trim() || !(l.gross > 0) || !l.date)) x.lines = 'Every receipt needs a date, a payee and an amount.'
     setE(x)

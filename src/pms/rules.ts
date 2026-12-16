@@ -187,6 +187,22 @@ export function canMove(kind: DocKind, action: string, doc: { status: DocStatus;
   return { ok: true }
 }
 
+// ----- What a form may save -----
+
+/** The amount typed into a box, to the centavo. Not a number when it is blank, not a number or has no end. */
+export function amountOf(text: string) {
+  const n = text.trim() === '' ? NaN : Number(text)
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN
+}
+
+/** Two dates a record needs, the second not before the first. Each is [field, name, value]. */
+export function spanErrors(from: [string, string, string], to: [string, string, string]): Errors {
+  const e: Errors = {}
+  for (const [key, name, value] of [from, to]) if (!value) e[key] = `${name} is required.`
+  if (from[2] && to[2] && to[2] < from[2]) e[to[0]] = `${to[1]} cannot be before the ${from[1].toLowerCase()}.`
+  return e
+}
+
 // ----- Users and roles -----
 
 export const FULL_ACCESS = 'super.users'
@@ -210,6 +226,14 @@ export function roleChangeBlocked(db: Db, actor: { id: string; isAdmin: boolean 
 /** Why the user cannot be deactivated or deleted without locking everyone out of user and role management, or ''. */
 export function lastAdminBlocked(db: Db, target: User) {
   return target.active && isAdminRole(db, target.roleId) && otherActiveAdmins(db, target.id) === 0 ? 'This is the last active user with full access. Give someone else full access first.' : ''
+}
+
+/** Why the user cannot be deleted, or '' when they can. Papers and the audit log name people by id, so whoever is on one must stay. */
+export function userDeleteBlocked(db: Db, id: string) {
+  const signed = (d: { createdBy: string; history: { by: string }[] }) => d.createdBy === id || d.history.some((h) => h.by === id)
+  const named = db.entries.some((e) => e.submittedBy === id || e.approvedBy === id) || [...db.prs, ...db.pos, ...db.rfps, ...db.liqs].some(signed) || db.liqs.some((l) => l.liquidatedFor === id)
+    || db.materials.some((m) => m.requestedBy === id) || db.usages.some((u) => u.loggedBy === id) || db.audit.some((a) => a.userId === id)
+  return named ? 'This person is on saved records. Deactivate the account instead, so the records keep their name.' : ''
 }
 
 /** Approved and completed documents are locked. */

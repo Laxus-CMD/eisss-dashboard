@@ -134,7 +134,9 @@ export function sampleData() {
     }
     // Work still in progress always has a phase left open.
     if (status === 'In Progress' && phases.length && phases.every((ph) => ph.actualEnd)) phases[phases.length - 1]!.actualEnd = ''
-    if (status === 'Completed') for (const ph of phases) { if (!ph.actualStart) ph.actualStart = ph.plannedStart; if (!ph.actualEnd) ph.actualEnd = ph.plannedEnd > TODAY ? TODAY : ph.plannedEnd }
+    // Actual dates are never in the future.
+    for (const ph of phases) if (ph.actualStart > TODAY) ph.actualStart = TODAY
+    if (status === 'Completed') for (const ph of phases) { if (!ph.actualStart) ph.actualStart = ph.plannedStart > TODAY ? TODAY : ph.plannedStart; if (!ph.actualEnd) ph.actualEnd = ph.plannedEnd > TODAY ? TODAY : ph.plannedEnd }
     const size = classification === 'Trading' ? r.int(4, 14) : classification === 'Project' ? r.int(18, 60) : r.int(3, 22)
     const budgets: BudgetLine[] = []
     const used = new Set<string>()

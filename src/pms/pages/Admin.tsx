@@ -2,7 +2,7 @@ import { KeyRound, Lock, Pencil, Plus, Trash2, UserX } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '../../lib'
 import { PERMISSIONS, type Role, type User } from '../model'
-import { lastAdminBlocked, roleChangeBlocked, userManageBlocked } from '../rules'
+import { lastAdminBlocked, roleChangeBlocked, userDeleteBlocked, userManageBlocked } from '../rules'
 import { commit, nameOf, toast, uid, useSession } from '../store'
 import { Ask, Chip, day, Field, NewButton, Note, PageHead, SearchBox, Select, Sheet, Table, Toolbar, type Col, IconBtn } from '../ui'
 import Picker from '../../components/Picker'
@@ -37,7 +37,7 @@ export function Users() {
     if (!ask) return
     const u = ask.u
     // The buttons are hidden when not allowed. Checked again here, since the record may have changed meanwhile.
-    const blocked = userManageBlocked(db, can('super.users'), u) || (ask.kind !== 'reset' && (ask.kind === 'delete' || u.active) ? lastAdminBlocked(db, u) : '')
+    const blocked = userManageBlocked(db, can('super.users'), u) || (ask.kind !== 'reset' && (ask.kind === 'delete' || u.active) ? lastAdminBlocked(db, u) : '') || (ask.kind === 'delete' ? userDeleteBlocked(db, u.id) : '')
     if (blocked) { toast(blocked); setAsk(null); return }
     if (ask.kind === 'reset') { commit({ action: 'reset-password', type: 'User', refId: u.id, ref: u.email, old: null, new: { must_change_password: true } }, (d) => { d.users.find((x) => x.id === u.id)!.mustChangePassword = true }); toast(`Reset link sent to ${u.name}`) }
     if (ask.kind === 'off') { commit({ action: 'update', type: 'User', refId: u.id, ref: u.email, old: { active: u.active }, new: { active: !u.active } }, (d) => { d.users.find((x) => x.id === u.id)!.active = !u.active }); toast(`${u.name} ${u.active ? 'deactivated' : 'activated'}`) }
