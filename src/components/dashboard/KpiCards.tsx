@@ -5,6 +5,7 @@ import { href } from '../../nav'
 import type { HealthState } from '../../pms/health'
 import { plannedMargin, type ProjectProfit, type profitTotals } from '../../pms/profit'
 import { shortPeso } from '../../pms/rules'
+import { Meter } from '../Meter'
 import { pct } from './figures'
 import type { Metrics } from './metrics'
 
@@ -40,18 +41,20 @@ function Columns({ items, line }: { items: (Cell & { value: number; text: string
 
 /** Progress around a ring, with a tick where the plan says it should be by today. */
 function Dial({ value, plan }: { value: number; plan: number }) {
-  const r = 19, round = 2 * Math.PI * r, label = `${pct(value)} of phases complete, plan ${pct(plan)} by today`
+  const r = 20, round = 2 * Math.PI * r, label = `${pct(value)} of phases complete, plan ${pct(plan)} by today`
   return (
-    <svg viewBox="0 0 48 48" role="img" aria-label={label} className="size-9 -rotate-90 sm:size-12">
+    <svg viewBox="0 0 48 48" role="img" aria-label={label} className="size-20 -rotate-90 sm:size-28">
       <title>{label}</title>
-      <circle cx="24" cy="24" r={r} fill="none" stroke="rgb(var(--line))" strokeWidth="6" />
-      {value > 0 && <circle cx="24" cy="24" r={r} fill="none" stroke={INK} strokeWidth="6" strokeDasharray={`${value * round} ${round}`} />}
-      <line x1="38" x2="48" y1="24" y2="24" stroke={LATE} strokeWidth="2.5" transform={`rotate(${plan * 360} 24 24)`} />
+      <circle cx="24" cy="24" r={r} fill="none" stroke="rgb(var(--line))" strokeWidth="5" />
+      {value > 0 && <circle cx="24" cy="24" r={r} fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${value * round} ${round}`} />}
+      <line x1="40" x2="48" y1="24" y2="24" stroke={LATE} strokeWidth="2" strokeLinecap="round" transform={`rotate(${plan * 360} 24 24)`} />
     </svg>
   )
 }
 
-interface Figure { label: string; value: string; note: string; to: string; /** The note is an exception someone must act on. */ alert?: boolean; chart: ReactNode }
+/** A share drawn under the figure. `late` turns it rust. */
+interface Bar { value: number; late?: boolean; label: string }
+interface Figure { label: string; value: string; note: string; to: string; /** The note is an exception someone must act on. */ alert?: boolean; chart: ReactNode; bar?: Bar }
 
 export type Profit = { rows: ProjectProfit[]; t: ReturnType<typeof profitTotals> }
 
@@ -61,10 +64,12 @@ export function profitFigures({ rows, t }: Profit, bills: boolean): Figure[] {
   return [
     {
       label: 'Gross profit', value: shortPeso(t.profit), note: margin, alert: t.profit < 0, to: bills ? href('Project Milestones') : href('Add/Edit Projects'),
+      bar: t.margin === null ? undefined : { value: Math.abs(t.margin), late: t.margin < 0, label: `${pct(t.margin)} margin` },
       chart: <Columns items={[{ key: 'billed', name: 'Invoiced', value: t.billed, text: shortPeso(t.billed) }, { key: 'cost', name: 'Spent', value: t.cost, text: shortPeso(t.cost), late: t.cost > t.billed }]} />,
     },
     {
       label: 'Planned margin', value: t.plannedMargin === null ? 'None' : pct(t.plannedMargin), note: t.value ? `${shortPeso(t.planned)} on ${shortPeso(t.value)} of contracts` : 'No contract value yet', alert: t.planned < 0, to: href('Add/Edit Projects'),
+      bar: t.plannedMargin === null ? undefined : { value: Math.abs(t.plannedMargin), late: t.plannedMargin < 0, label: `${pct(t.plannedMargin)} planned margin` },
       chart: <Columns items={rows.filter((r) => r.value).map((r) => ({ r, m: plannedMargin(r)! })).sort((a, b) => b.m - a.m).map(({ r, m }) => ({ key: r.p.id, name: r.p.name, value: Math.abs(m), text: `${pct(m)} planned margin`, late: m < 0 }))} />,
     },
   ]
@@ -88,6 +93,7 @@ function figuresFor(m: Metrics, projects: boolean, bills: boolean): Figure[] {
     },
     {
       label: 'Budget used', value: pct(total ? spent / total : 0), note: over ? `${shortPeso(spent - total)} over ${shortPeso(total)}` : `Of ${shortPeso(total)}`, alert: over, to: href('Add/Edit Projects'),
+      bar: { value: total ? spent / total : 0, late: over, label: `${pct(total ? spent / total : 0)} of the budget spent` },
       chart: <Columns line={1} items={[...m.rows].sort((a, b) => b.used - a.used).map((r) => ({ key: r.p.id, name: r.p.name, value: r.used, text: `${pct(r.used)} used`, late: r.over }))} />,
     },
   )
@@ -112,6 +118,7 @@ export default function KpiCards({ m, projects, bills, profit }: { m: Metrics; p
             {/* Above the link, so the chart's own tooltips work. */}
             <span className="relative flex min-w-0 max-w-28 flex-1 flex-col sm:items-end [&>[role=img]]:max-w-full sm:[&>span]:w-full">{x.chart}</span>
           </span>
+          {x.bar && <span className="relative mt-4 block"><Meter value={x.bar.value} color={x.bar.late ? LATE : INK} label={x.bar.label} /></span>}
           <span className={cn('num mt-3 text-xs max-sm:min-h-8', x.alert ? 'font-medium text-late' : 'text-mute')}>{x.note}</span>
         </li>
       ))}
