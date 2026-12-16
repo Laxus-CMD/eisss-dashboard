@@ -3,10 +3,11 @@ import { useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib'
 import type { Project, Task } from '../../model'
 import { nameOf, useSession } from '../../store'
-import { byUrgency, inView, keepMatching, matchProject, matchTask, PREFIXES, projectSummary, taskQueue, VIEWS, type QueueItem, type ScheduleHealth, type View } from '../../tasks'
+import { byUrgency, completion, inView, keepMatching, matchProject, matchTask, PREFIXES, projectSummary, taskQueue, VIEWS, type QueueItem, type ScheduleHealth, type View } from '../../tasks'
 import { Ask, day, NewButton, PageHead } from '../../ui'
 import { deleteTask } from './actions'
 import { Find } from './Find'
+import { Progress } from './Progress'
 import { TaskForm } from './TaskForm'
 import { COLS, TaskHead, TaskRows, type RowAct } from './TaskTable'
 
@@ -65,10 +66,12 @@ export function ProjectTasks() {
   const act: RowAct = { edit: (t) => setForm({ task: t, projectId: t.projectId }), addSub: (t) => setForm({ parent: t, projectId: t.projectId }), remove: setDel }
   const delSubs = del ? db.tasks.filter((t) => t.parentId === del.id).length : 0
   const openTasks = db.tasks.filter((t) => t.status !== 'Completed' && groups.some((g) => g.p.id === t.projectId))
+  // Over every active project, before any search or view, so the totals hold still while finding work.
+  const progress = useMemo(() => completion(db.tasks, new Set(groups.map((g) => g.p.id))), [db.tasks, groups])
   const found = shown.reduce((n, g) => n + g.rows.length, 0)
   return (
     <div>
-      <PageHead title="Tasks" count={narrowed ? `${found} match${found === 1 ? '' : 'es'} in ${shown.length} project${s(shown.length)}` : `${openTasks.length} open tasks across ${shown.length} projects`} />
+      <PageHead title="Tasks" lead={<Progress c={progress} onOverdue={() => setView('overdue')} />} count={narrowed ? `${found} match${found === 1 ? '' : 'es'} in ${shown.length} project${s(shown.length)}` : `${openTasks.length} open tasks across ${shown.length} projects`} />
       <div className="no-print mb-6 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Find value={query} onChange={setQuery} />
         <div role="group" aria-label="Views" className="flex flex-wrap gap-1 rounded-full bg-side p-1">

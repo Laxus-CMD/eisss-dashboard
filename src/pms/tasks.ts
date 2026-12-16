@@ -160,3 +160,16 @@ export function matchTask(t: Pick<Task, 'name' | 'description'>, query: string, 
 export function keepMatching<N extends { task: Task; subs: Task[] }>(nodes: N[], test: (t: Task) => boolean): N[] {
   return nodes.flatMap((n) => test(n.task) ? [n] : n.subs.some(test) ? [{ ...n, subs: n.subs.filter(test) }] : [])
 }
+
+/**
+ * Progress of top-level tasks in the given projects, completed ones included. Each task counts in exactly one part:
+ * done, open, or overdue (open and past its due date).
+ */
+export function completion(tasks: Task[], projectIds: Set<string>, now = today()) {
+  const inScope = tasks.filter((t) => projectIds.has(t.projectId))
+  const ids = new Set(inScope.map((t) => t.id))
+  const top = inScope.filter((t) => !t.parentId || !ids.has(t.parentId))
+  const done = top.filter((t) => !isOpen(t)).length
+  const overdue = top.filter((t) => isOverdue(t, now)).length
+  return { total: top.length, done, overdue, open: top.length - done - overdue }
+}

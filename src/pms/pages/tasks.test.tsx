@@ -152,3 +152,21 @@ it('changes status from a small menu', async () => {
   await click(choices[1])
   expect(button('Status of Submit safety plan: In Progress. Change')).not.toBeNull()
 })
+
+it('shows task completion above the tabs, holds still while finding, and follows status changes', async () => {
+  const bar = () => $('[role=progressbar]')!
+  const section = () => $('section[aria-label="Task completion"]')!
+  const tasks = getDb().tasks.filter((t) => !t.parentId && getDb().projects.some((p) => p.id === t.projectId && !p.archived))
+  const done = tasks.filter((t) => t.status === 'Completed').length
+  expect(section().textContent).toContain(`${done} of ${tasks.length} complete`)
+  expect(section().compareDocumentPosition($('nav[aria-label="Views"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await type(box(), 'zzz')
+  expect(bar().getAttribute('aria-valuenow')).toBe(String(done))
+  await type(box(), '')
+  await click(button('Status of Submit safety plan: In Progress. Change'))
+  await click([...root.querySelectorAll('[role=menuitemradio]')][2])
+  expect(bar().getAttribute('aria-valuenow')).toBe(String(done + 1))
+  const late = [...section().querySelectorAll('button')].find((b) => b.textContent?.endsWith('overdue'))!
+  await click(late)
+  expect([...root.querySelectorAll('[aria-label="Views"] button')].find((b) => b.textContent?.startsWith('Overdue'))!.getAttribute('aria-pressed')).toBe('true')
+})

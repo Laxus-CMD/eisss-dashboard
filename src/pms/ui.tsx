@@ -12,7 +12,8 @@ export const day = (iso: string) => (iso ? formatDay(iso.slice(0, 10), { month: 
 // ---------- Page frame ----------
 
 /** The page title, its count, its main actions, and tabs for sibling views. */
-export function PageHead({ title, count, children }: { title: string; count?: string; children?: ReactNode }) {
+/** `lead` sits under the count and above the view tabs, such as the task progress bar. */
+export function PageHead({ title, count, lead, children }: { title: string; count?: string; lead?: ReactNode; children?: ReactNode }) {
   const page = usePage()
   const { can } = useSession()
   const place = placeOf(page)
@@ -29,8 +30,9 @@ export function PageHead({ title, count, children }: { title: string; count?: st
         </div>
         {children && <div className="no-print flex flex-wrap items-center gap-2">{children}</div>}
       </div>
+      {lead && <div className="mt-5">{lead}</div>}
       {views && (
-        <nav aria-label="Views" className="no-print mt-4 flex gap-1 overflow-x-auto border-b border-line">
+        <nav aria-label="Views" className={cn('no-print flex gap-1 overflow-x-auto border-b border-line', lead ? 'mt-6' : 'mt-4')}>
           {views.map((v) => (
             <a key={v} href={href(v)} aria-current={v === page ? 'page' : undefined} className={cn('ctl -mb-px inline-flex shrink-0 items-center border-b-2 px-3 font-medium transition-colors', v === page ? 'border-ink text-ink' : 'border-transparent text-mute hover:text-ink')}>{tabName(v)}</a>
           ))}

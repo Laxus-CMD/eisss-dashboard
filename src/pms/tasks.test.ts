@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Phase, type Project, type Task } from './model'
 import { tasksDemo } from './sample'
-import { byUrgency, healthReasons, matchProject, PREFIXES, projectDue, projectSummary, scheduleHealth, subtaskCount, taskQueue, taskTiming, taskTree } from './tasks'
+import { byUrgency, completion, healthReasons, matchProject, PREFIXES, projectDue, projectSummary, scheduleHealth, subtaskCount, taskQueue, taskTiming, taskTree } from './tasks'
 
 const NOW = '2026-09-23'
 let n = 0
@@ -117,5 +117,23 @@ describe('portfolio order', () => {
     const p = (name: string, health: Parameters<typeof byUrgency>[0]['health'], due: string) => ({ name, health, due })
     const list = [p('a', 'On track', '2026-10-01'), p('b', 'At risk', ''), p('c', 'At risk', '2026-12-01'), p('d', 'Overdue', '2026-09-01'), p('e', 'At risk', '2026-10-01')]
     expect(list.sort(byUrgency).map((x) => x.name)).toEqual(['d', 'e', 'c', 'b', 'a'])
+  })
+})
+
+describe('completion', () => {
+  const t = (id: string, status: Task['status'], due: string, extra: Partial<Task> = {}): Task => ({ id, projectId: 'p1', name: id, description: '', status, assigneeId: '', due, completedOn: '', priority: 'Medium', ...extra })
+  it('puts each top-level task in one part and leaves out subtasks and other projects', () => {
+    const tasks = [
+      t('a', 'Completed', '2026-09-01'),
+      t('b', 'In Progress', '2026-09-30'),
+      t('c', 'Not Started', '2026-09-10'),
+      t('d', 'Not Started', ''),
+      t('s', 'Not Started', '2026-09-01', { parentId: 'b' }),
+      t('x', 'Not Started', '2026-09-01', { projectId: 'p2' }),
+    ]
+    expect(completion(tasks, new Set(['p1']), NOW)).toEqual({ total: 4, done: 1, open: 2, overdue: 1 })
+  })
+  it('is empty when no project is in scope', () => {
+    expect(completion([], new Set(), NOW)).toEqual({ total: 0, done: 0, open: 0, overdue: 0 })
   })
 })
