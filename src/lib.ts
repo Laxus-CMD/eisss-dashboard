@@ -27,3 +27,6 @@ export function monthScale(dates: string[]) {
   }
   return { months, at: (iso: string) => at(ms(iso)) }
 }
+
+/** True when the person asked for less motion, or the page cannot tell. Charts and counters then show their final state at once. */
+export const stillMotion = () => typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches

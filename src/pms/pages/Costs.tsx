@@ -1,4 +1,5 @@
 import { AlertTriangle, ChartColumn, Check, CreditCard, Plus, Trash2, X } from 'lucide-react'
+import { stillMotion } from '../../lib'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, PAYMENT_METHODS, type CostEntry, type CostLine, type PaymentMethod } from '../model'
@@ -65,7 +66,7 @@ export function CostEntries() {
                 <XAxis dataKey="label" {...axis} />
                 <YAxis {...axis} width={56} tickFormatter={shortPeso} />
                 <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload }) => active && payload?.[0] ? <ChartTip title={String(payload[0].payload.label)} rows={[['Approved', peso(Number(payload[0].value))]]} /> : null} />
-                <Bar dataKey="v" fill={HUE.projects} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+                <Bar dataKey="v" fill={HUE.projects} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={!stillMotion()} animationDuration={600} />
               </BarChart>
             </ResponsiveContainer>
           </div>

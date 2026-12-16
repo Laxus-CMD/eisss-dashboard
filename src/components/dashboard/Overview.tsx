@@ -103,7 +103,7 @@ export default function Overview({ controls }: { controls?: ReactNode }) {
       </header>
       {slug && (see.projects || see.billing) && <p className="mb-4 text-xs text-mute">Project and billing figures show all territories.</p>}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-12">
+      <div className="stagger grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-12">
         {kpis.map((k, i) => <div key={k.label} className={cn({ 2: 'lg:col-span-6', 3: 'lg:col-span-4', 4: 'lg:col-span-3', 5: i < 3 ? 'lg:col-span-4' : 'lg:col-span-6', 6: 'lg:col-span-4' }[kpis.length], kpis.length % 2 === 1 && i === 0 && 'max-lg:col-span-2')}><Kpi {...k} /></div>)}
 
         <Trend months={o.months} withBilling={see.billing} className="col-span-2 max-lg:order-2 lg:col-span-8" />
