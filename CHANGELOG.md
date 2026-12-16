@@ -17,6 +17,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - dashboard: Sales, profit, activity and a widget board (#21) (a710c0d)
 - ui: Add motion to pages, cards, figures and charts (#23) (81fd0b0)
 - projects: Edit priority, status and manager from the list and show each schedule (#24) (a621267)
+- tasks: Show project and task state as pictures instead of sentences (#25) (bc4c08c)
 
 ### Changed
 
