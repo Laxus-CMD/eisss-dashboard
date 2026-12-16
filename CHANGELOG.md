@@ -14,7 +14,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - My work names the stage each project is in, with a note when it is late or about to start. The headline cards are smaller, and each one has a small chart of what its number is made of. (#17) (6821ace)
 - Tasks is one list grouped by project, then task, then subtask. Projects are split by ID prefix and the most urgent comes first. Tasks can have subtasks. Each project shows whether it is on track, at risk or overdue, and why. One box finds a task, a person or a project, and views narrow to your work, overdue work or the next 7 days. Due dates and status change in place. A bar above the views shows how many tasks are complete. Admin Logs can load a small Tasks demo. (#19) (485b445)
 - Milestones and Billing follows the live Project Milestones page: pick a project to see its value, invoiced, collected and outstanding amounts, then each milestone with its invoices. Milestones can be edited, and deleted while they have no invoices. Below it, receivables aging for all projects groups unpaid balances by days past due, with a priority and next step for each group, and lists the invoices and customers to chase first. Project Managers can now add and edit milestones. Saved data moves to version 3 to pick this up. (#20) (38f1c44)
-- dashboard: Sales, profit, activity and a widget board (#21) (a710c0d)
+- Both dashboard views show booked sales for all territories against target, then each territory, with its own Month, Quarter and Year switch. Roles that can open Projects also get Gross profit (invoiced less approved costs, with the margin) and Planned margin. Upcoming is now a dated timeline, and a new Recent activity card shows who changed what, limited to pages the role can open. A new Widgets tab lets each person build a board from 12 live views, saved in this browser. `npm run demo`, or `start-demo.cmd` on Windows, builds the app and opens it for a presentation, with a run sheet in docs/DEMO.md. (#21) (a710c0d)
 
 ### Changed
 
@@ -23,15 +23,15 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 ### Fixed
 
 - Project and phase names stay in view while you scroll the Timeline. (#13) (baa6bfa)
-- forms: Refuse blank dates, bad amounts and deleting people on records (cbc7dd3)
+- Forms refuse blank dates, amounts written as text or with commas, and date ranges that end before they start. Amounts are read to the centavo. A user named on any saved record can be deactivated but not deleted. Sample projects no longer have phases that started in the future. Reset the sample data to see it. (cbc7dd3)
 
 ### Maintenance
 
 - Open every page with full access in the smoke test (#10) (b15b6d6)
 - perf: Measure the app with 2,000 projects and 5,000 cost entries (#11) (cb076a7)
 - Fail when a page loads with the first screen (#15) (131bbc7)
-- Hunt for bugs by using the app at random every night (faa6d1a)
-- hunt: Check that subtasks hang from a task in the same project (3e59899)
+- A nightly bug hunt uses the app at random and checks the data stays consistent. Run it with `npm run hunt`. (faa6d1a)
+- The bug hunt checks that every subtask belongs to a task in the same project. (3e59899)
 
 ## [0.3.0] - 2026-12-15
 
