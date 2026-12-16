@@ -217,6 +217,15 @@ export function sampleData() {
       tasks.push({ id: id('tsk'), projectId: p.id, name: TASKS[Math.min(k * 2 + r.int(0, 1), TASKS.length - 1)]!, description: '', status, assigneeId: r.pick(employees).id, due, completedOn: status === 'Completed' ? addDays(due, r.int(-3, 4)) : '', priority: r.pick(['Medium', 'Medium', 'High', 'Low'] as Priority[]) })
     }
   }
+  // The demo project shows subtasks: crew mobilization is split into three steps, two of them done.
+  const demo = projects.find((p) => p.name === 'Bag Filter Controls')
+  const crew = tasks.find((t) => t.projectId === demo?.id && t.name === 'Mobilize crew')
+  if (crew) {
+    ;[['Book crew transport', -5, 'Completed'], ['Issue PPE and site passes', -3, 'Completed'], ['Brief crew on site rules', -1, 'Not Started']].forEach(([name, before, status], k) => {
+      const due = addDays(crew.due, before as number)
+      tasks.push({ id: `tsk-sub${k + 1}`, projectId: crew.projectId, parentId: crew.id, name: name as string, description: '', status: status as TaskStatus, assigneeId: crew.assigneeId, due, completedOn: status === 'Completed' ? addDays(TODAY, -k) : '', priority: 'Medium' })
+    })
+  }
   // The signed-in sample user always has work on My Tasks.
   const me = emp('Marco')
   const mine = projects.filter((p) => p.status === 'In Progress').slice(0, 3)
