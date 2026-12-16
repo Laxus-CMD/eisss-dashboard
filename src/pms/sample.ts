@@ -318,3 +318,24 @@ export function sampleData() {
   const settings: Settings = { sod: true, idleMinutes: 30, idleWarningSeconds: 60, overThreshold: -0.05, underThreshold: 0.1, emailCode: true }
   return { categories, woAccounts, accounts, costCenters, customers, employees, vendors, items, roles, users, projects, entries, tasks, personal, prs, pos, rfps, liqs, milestones, materials, usages, audit, settings, seq, currentUserId: pm }
 }
+
+/** The three projects of the Tasks demo: two with work and one with none yet. */
+export const TASKS_DEMO = ['Grid Tie Study', 'Bag Filter Controls', 'Internal ERP Rollout']
+
+/**
+ * A small sample for walking through the Tasks page: the full sample cut down to the demo projects, with everything
+ * that belongs to the others left out. People, roles and master data stay as they are.
+ */
+export function tasksDemo() {
+  const db = sampleData()
+  const keep = new Set(db.projects.filter((p) => TASKS_DEMO.includes(p.name)).map((p) => p.id))
+  const mine = <T extends { projectId: string }>(list: T[]) => list.filter((x) => keep.has(x.projectId))
+  const materials = mine(db.materials)
+  const requests = new Set(materials.map((m) => m.id))
+  return {
+    ...db,
+    projects: db.projects.filter((p) => keep.has(p.id)),
+    entries: mine(db.entries), tasks: mine(db.tasks), prs: mine(db.prs), pos: mine(db.pos), rfps: mine(db.rfps), liqs: mine(db.liqs),
+    milestones: mine(db.milestones), materials, usages: db.usages.filter((u) => requests.has(u.requestId)), audit: [],
+  }
+}

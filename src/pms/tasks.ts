@@ -4,9 +4,6 @@ import { daysBetween } from '../lib'
 import { today } from './clock'
 import { CLASSIFICATIONS, WO_PREFIX, type Classification, type Project, type Task } from './model'
 
-/** The Tasks page opens on this project when it exists, so the list shows at once. */
-export const DEMO_PROJECT = 'WOS-0826-002'
-
 /** Open work due within this many calendar days counts as due soon, and makes a project at risk. */
 export const DUE_SOON_DAYS = 3
 
@@ -52,16 +49,33 @@ export function projectDue(p: Pick<Project, 'phases'>) {
 
 export type ScheduleHealth = 'Overdue' | 'At risk' | 'On track' | 'No tasks' | 'No due dates' | 'Complete'
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Why a project with work left needs attention, in short phrases. Empty when nothing does. */
+export function healthReasons(due: string, tasks: Task[], now = today()): string[] {
+  const open = tasks.filter(isOpen)
+  if (!open.length) return []
+  const why: string[] = []
+  if (due && due < now) why.push(`Project deadline passed ${plural(-daysBetween(now, due), 'day')} ago`)
+  else if (due && daysBetween(now, due) <= DUE_SOON_DAYS) { const n = daysBetween(now, due); why.push(n === 0 ? 'Project due today' : n === 1 ? 'Project due tomorrow' : `Project due in ${n} days`) }
+  const late = open.filter((t) => isOverdue(t, now)).length
+  const soon = open.filter((t) => isDueSoon(t, now)).length
+  if (late) why.push(`${plural(late, 'task')} overdue`)
+  if (soon) why.push(`${plural(soon, 'task')} due within ${DUE_SOON_DAYS} days`)
+  return why
+}
+
 /**
- * How the schedule is doing. Overdue: the project's due date has passed and work remains. At risk: open work, a task or a
- * subtask, is overdue or due within three days. On track: the rest of the open work has dates.
+ * How the schedule is doing. Overdue: the project's due date has passed and work remains. At risk: the project's due date
+ * is within three days, or open work (a task or a subtask) is overdue or due within three days. On track: the rest of the
+ * open work has dates.
  */
 export function scheduleHealth(due: string, tasks: Task[], now = today()): ScheduleHealth {
   if (!tasks.length) return 'No tasks'
   const open = tasks.filter(isOpen)
   if (!open.length) return 'Complete'
   if (due && due < now) return 'Overdue'
-  if (open.some((t) => isOverdue(t, now) || isDueSoon(t, now))) return 'At risk'
+  if (healthReasons(due, tasks, now).length) return 'At risk'
   return open.some((t) => t.due) ? 'On track' : 'No due dates'
 }
 
@@ -73,6 +87,7 @@ export function projectSummary(p: Project, all: Task[], now = today()) {
   return {
     due,
     health: scheduleHealth(due, tasks, now),
+    reasons: healthReasons(due, tasks, now),
     done: top.filter((t) => !isOpen(t)).length,
     total: top.length,
     subtasks: tasks.length - top.length,
@@ -90,3 +105,19 @@ export function matchProject(p: Pick<Project, 'name' | 'woNumber'>, query: strin
 
 /** A task and its subtasks, so a delete takes them together. */
 export const withSubtasks = (tasks: Task[], id: string) => tasks.filter((t) => t.id === id || t.parentId === id)
+
+export type QueueItem = { task: Task; subs: Task[]; when: string; lateSubs: number }
+
+/**
+ * Open work across projects. A task is listed when it or one of its subtasks is open, and sorts by its earliest open
+ * date, so overdue work comes first, most overdue at the top, then upcoming deadlines.
+ */
+export function taskQueue(tasks: Task[], now = today()): QueueItem[] {
+  return taskTree(tasks)
+    .filter(({ task, subs }) => isOpen(task) || subs.some(isOpen))
+    .map(({ task, subs }) => {
+      const dates = [task, ...subs].filter((t) => isOpen(t) && t.due).map((t) => t.due).sort()
+      return { task, subs, when: dates[0] ?? '9999', lateSubs: subs.filter((t) => isOverdue(t, now)).length }
+    })
+    .sort((a, b) => a.when.localeCompare(b.when) || a.task.name.localeCompare(b.task.name))
+}

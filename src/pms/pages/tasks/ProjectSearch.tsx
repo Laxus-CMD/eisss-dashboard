@@ -38,7 +38,7 @@ export function ProjectSearch({ projects, value, onChange }: { projects: Project
         <Search size={15} aria-hidden className="shrink-0" />
         {chosen ? <span className="truncate"><span className="num">{chosen.woNumber}</span> · {chosen.name}</span> : 'Search projects'}
       </button>
-      {chosen && <button type="button" aria-label="Clear project and show the portfolio" title="Show all projects" onClick={() => onChange('')} className="grid size-9 shrink-0 place-items-center rounded-full text-mute hover:bg-side hover:text-ink"><X size={15} /></button>}
+      {chosen && <button type="button" aria-label="Clear project and show all projects" title="Show all projects" onClick={() => onChange('')} className="grid size-9 shrink-0 place-items-center rounded-full text-mute hover:bg-side hover:text-ink"><X size={15} /></button>}
       {open && (
         <div role="dialog" aria-label="Search projects" className="absolute left-0 top-full z-20 mt-1 w-[min(420px,calc(100vw-2rem))] animate-fade rounded-box border border-line bg-card p-2 shadow-raised">
           <input autoFocus type="search" role="combobox" aria-expanded aria-controls={id} aria-activedescendant={hits[at] ? `${id}-${hits[at].id}` : undefined} aria-label="Project name, number or prefix" placeholder="Name, number or prefix such as WOS"

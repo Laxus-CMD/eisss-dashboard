@@ -89,7 +89,7 @@ const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun; note: string }
 export function Preferences() {
   const { db, user, can, role } = useSession()
   const theme = useTheme()
-  const [reset, setReset] = useState(false)
+  const [reset, setReset] = useState<'full' | 'tasks' | null>(null)
   const admin = can('super.users')
   const s = db.settings
   const setS = (change: Partial<typeof s>, label: string) => {
@@ -168,10 +168,16 @@ export function Preferences() {
           <div className="flex flex-wrap gap-2 text-sm text-mute">
             <Chip>{db.projects.filter((p) => !p.archived).length} projects</Chip><Chip>{db.entries.length} cost entries</Chip><Chip>{db.prs.length + db.pos.length + db.rfps.length} purchase and payment documents</Chip><Chip>{db.audit.length} audit entries</Chip>
           </div>
-          {admin ? <button type="button" className="btn-danger mt-4" onClick={() => setReset(true)}>Reset sample data</button> : <p className="mt-4 text-sm text-mute">Only a user with full access can reset the sample data.</p>}
+          {admin ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" className="btn-danger" onClick={() => setReset('full')}>Reset sample data</button>
+              <button type="button" className="btn" onClick={() => setReset('tasks')}>Load the Tasks demo</button>
+            </div>
+          ) : <p className="mt-4 text-sm text-mute">Only a user with full access can reset the sample data.</p>}
         </Section>
       </div>
-      <Ask open={reset} title="Reset the sample data?" body="Every change made in this browser is lost and the original sample comes back." confirm="Reset" danger onClose={() => setReset(false)} onConfirm={() => { if (admin) { resetSample(); toast('Sample data reset') } setReset(false) }} />
+      <Ask open={!!reset} title={reset === 'tasks' ? 'Load the Tasks demo?' : 'Reset the sample data?'} body={reset === 'tasks' ? 'Every change made in this browser is lost. Only three projects stay: Grid Tie Study, Bag Filter Controls and Internal ERP Rollout, which has no tasks. Reset the sample data to get the rest back.' : 'Every change made in this browser is lost and the original sample comes back.'}
+        confirm={reset === 'tasks' ? 'Load demo' : 'Reset'} danger onClose={() => setReset(null)} onConfirm={() => { if (admin && reset) { resetSample(reset); toast(reset === 'tasks' ? 'Tasks demo loaded' : 'Sample data reset') } setReset(null) }} />
     </div>
   )
 }

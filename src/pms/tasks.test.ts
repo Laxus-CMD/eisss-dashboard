@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleData, type Phase, type Project, type Task } from './model'
-import { matchProject, PREFIXES, projectDue, projectSummary, scheduleHealth, subtaskCount, taskTiming, taskTree } from './tasks'
+import { tasksDemo } from './sample'
+import { healthReasons, matchProject, PREFIXES, projectDue, projectSummary, scheduleHealth, subtaskCount, taskQueue, taskTiming, taskTree } from './tasks'
 
 const NOW = '2026-09-23'
 let n = 0
@@ -36,6 +37,14 @@ describe('schedule health', () => {
     expect(scheduleHealth('2026-12-01', [parent, task('2026-09-20', 'In Progress', parent.id)], NOW)).toBe('At risk')
     expect(scheduleHealth('', [task('2026-09-24')], NOW)).toBe('At risk')
   })
+  it('is at risk when the project deadline is close, even with no task late, and says why', () => {
+    const far = [task('2026-12-01', 'In Progress')]
+    expect(scheduleHealth('2026-09-25', far, NOW)).toBe('At risk')
+    expect(healthReasons('2026-09-25', far, NOW)).toEqual(['Project due in 2 days'])
+    expect(healthReasons('2026-09-20', far, NOW)).toEqual(['Project deadline passed 3 days ago'])
+    expect(healthReasons('2026-12-31', [task('2026-09-21'), task('2026-09-22'), task('2026-09-24')], NOW)).toEqual(['2 tasks overdue', '1 task due within 3 days'])
+    expect(healthReasons('2026-09-25', [task('2026-09-01', 'Completed')], NOW)).toEqual([])
+  })
   it('keeps workflow status out of it: a task in progress is on track if its date is far', () => {
     expect(scheduleHealth('', [task('2026-11-01', 'In Progress')], NOW)).toBe('On track')
   })
@@ -58,6 +67,24 @@ describe('the task hierarchy', () => {
     const a = task('2026-10-10', 'Completed')
     const s = projectSummary(p, [a, task('2026-09-24', 'Not Started', a.id), task('2026-09-20'), task('2026-11-01')], NOW)
     expect(s).toMatchObject({ due: '2026-11-01', health: 'At risk', done: 1, total: 3, subtasks: 1, dueSoon: 1, overdue: 1 })
+  })
+})
+
+describe('the queue across projects', () => {
+  it('lists open work most overdue first, then upcoming, and keeps a parent while a subtask is open', () => {
+    const done = task('2026-09-01', 'Completed')
+    const later = task('2026-10-10'), soon = task('2026-09-24'), old = task('2026-09-10'), recent = task('2026-09-20')
+    const q = taskQueue([later, soon, done, old, recent, task('2026-09-15', 'In Progress', done.id)], NOW)
+    expect(q.map((x) => x.task.id)).toEqual([old.id, done.id, recent.id, soon.id, later.id])
+    expect(q[1]!.lateSubs).toBe(1)
+  })
+  it('opens the Tasks demo on Grid Tie Study, Sep 14, overdue', () => {
+    const db = tasksDemo()
+    expect(db.projects.map((p) => p.name).sort()).toEqual(['Bag Filter Controls', 'Grid Tie Study', 'Internal ERP Rollout'])
+    expect(db.tasks.filter((t) => t.projectId === db.projects.find((p) => p.name === 'Internal ERP Rollout')!.id)).toHaveLength(0)
+    const first = taskQueue(db.tasks, NOW)[0]!.task
+    expect([first.name, db.projects.find((p) => p.id === first.projectId)!.name, first.due]).toEqual(['Prepare method statement', 'Grid Tie Study', '2026-09-14'])
+    expect(taskTiming(first, NOW).tone).toBe('late')
   })
 })
 

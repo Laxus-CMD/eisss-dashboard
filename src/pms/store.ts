@@ -1,6 +1,7 @@
 // One in-browser copy of the sample data. Changes are kept in this browser until reset.
 import { useMemo, useSyncExternalStore } from 'react'
 import { sampleData, type Audit, type Db } from './model'
+import { tasksDemo } from './sample'
 import { today } from './clock'
 import { AUDIT_CAP, browserStorage, parseSaved, serialize, type DataSource } from './persist'
 
@@ -85,12 +86,13 @@ export function commit(change: Change | null, fn: (d: Db) => void) {
   emit()
 }
 
-export function resetSample() {
+/** Starts again from the full sample, or from the small Tasks demo. */
+export function resetSample(kind: 'full' | 'tasks' = 'full') {
   const keepUser = db.currentUserId
-  db = sampleData()
+  db = kind === 'tasks' ? tasksDemo() : sampleData()
   if (db.users.some((u) => u.id === keepUser)) db.currentUserId = keepUser
   // The fresh sample starts its audit log with who reset it.
-  commit({ action: 'reset', type: 'Sample data', refId: 'sample', ref: 'Sample data', old: null, new: null }, () => {})
+  commit({ action: 'reset', type: 'Sample data', refId: 'sample', ref: kind === 'tasks' ? 'Tasks demo' : 'Sample data', old: null, new: null }, () => {})
 }
 
 /** Records of one table by id, built once per version of that table. Every commit makes new tables, so this never goes stale. */
