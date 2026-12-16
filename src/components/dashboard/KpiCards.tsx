@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib'
 import { href } from '../../nav'
 import type { HealthState } from '../../pms/health'
+import { plannedMargin, type ProjectProfit, type profitTotals } from '../../pms/profit'
 import { shortPeso } from '../../pms/rules'
 import { pct } from './figures'
 import type { Metrics } from './metrics'
@@ -52,6 +53,23 @@ function Dial({ value, plan }: { value: number; plan: number }) {
 
 interface Figure { label: string; value: string; note: string; to: string; /** The note is an exception someone must act on. */ alert?: boolean; chart: ReactNode }
 
+export type Profit = { rows: ProjectProfit[]; t: ReturnType<typeof profitTotals> }
+
+/** Gross profit so far and the margin the contracts plan for. Both read the same projects as the cards beside them. */
+export function profitFigures({ rows, t }: Profit, bills: boolean): Figure[] {
+  const margin = t.margin === null ? 'Nothing invoiced yet' : `${pct(t.margin)} margin on ${shortPeso(t.billed)} invoiced`
+  return [
+    {
+      label: 'Gross profit', value: shortPeso(t.profit), note: margin, alert: t.profit < 0, to: bills ? href('Project Milestones') : href('Add/Edit Projects'),
+      chart: <Columns items={[{ key: 'billed', name: 'Invoiced', value: t.billed, text: shortPeso(t.billed) }, { key: 'cost', name: 'Spent', value: t.cost, text: shortPeso(t.cost), late: t.cost > t.billed }]} />,
+    },
+    {
+      label: 'Planned margin', value: t.plannedMargin === null ? 'None' : pct(t.plannedMargin), note: t.value ? `${shortPeso(t.planned)} on ${shortPeso(t.value)} of contracts` : 'No contract value yet', alert: t.planned < 0, to: href('Add/Edit Projects'),
+      chart: <Columns items={rows.filter((r) => r.value).map((r) => ({ r, m: plannedMargin(r)! })).sort((a, b) => b.m - a.m).map(({ r, m }) => ({ key: r.p.id, name: r.p.name, value: Math.abs(m), text: `${pct(m)} planned margin`, late: m < 0 }))} />,
+    },
+  ]
+}
+
 /** The cards this person may see, from the same records as the pages they open. */
 function figuresFor(m: Metrics, projects: boolean, bills: boolean): Figure[] {
   const gap = Math.round(m.completion.actual * 100) - Math.round(m.completion.plan * 100), points = Math.abs(gap) === 1 ? 'point' : 'points'
@@ -80,14 +98,14 @@ function figuresFor(m: Metrics, projects: boolean, bills: boolean): Figure[] {
   return list
 }
 
-/** Four cards in a row, two by two on a phone. The label is the link, and the whole card opens it. */
-export default function KpiCards({ m, projects, bills }: { m: Metrics; projects: boolean; bills: boolean }) {
-  const list = figuresFor(m, projects, bills)
+/** Up to four cards in a row, two by two on a phone. The label is the link, and the whole card opens it. */
+export default function KpiCards({ m, projects, bills, profit }: { m: Metrics; projects: boolean; bills: boolean; profit?: Profit }) {
+  const list = [...figuresFor(m, projects, bills), ...(profit ? profitFigures(profit, bills) : [])]
   if (!list.length) return null
   return (
-    <ul aria-label="Summary" className={cn('grid gap-3 sm:gap-5', list.length > 1 && 'grid-cols-2', { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' }[list.length])}>
+    <ul aria-label="Summary" className={cn('grid gap-3 sm:gap-5', list.length > 1 && 'grid-cols-2', { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-6 lg:[&>*]:col-span-2 lg:[&>:nth-child(n+4)]:col-span-3', 6: 'lg:grid-cols-3' }[list.length])}>
       {list.map((x, i) => (
-        <li key={x.label} className={cn('surface relative flex flex-col !p-4 transition-colors hover:border-silver sm:!p-5', list.length === 3 && i === 2 && 'max-lg:col-span-2')}>
+        <li key={x.label} className={cn('surface relative flex flex-col !p-4 transition-colors hover:border-silver sm:!p-5', list.length % 2 === 1 && i === list.length - 1 && 'max-lg:col-span-2')}>
           <a href={x.to} className="text-sm text-mute underline decoration-silver underline-offset-4 transition-colors after:absolute after:inset-0 hover:text-ink hover:decoration-ink">{x.label}</a>
           <span className="mt-auto flex items-end justify-between gap-3 pt-2 max-sm:flex-col max-sm:items-stretch sm:pt-3">
             <span data-figure={x.label} className="num whitespace-nowrap text-2xl font-medium tracking-tight">{x.value}</span>

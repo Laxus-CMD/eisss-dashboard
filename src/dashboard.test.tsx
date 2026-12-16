@@ -46,7 +46,7 @@ describe('each role gets its own dashboard', () => {
   it('full access sees the whole Overview and can switch to My work', async () => {
     await dashboardAs('System Administrator')
     expect(main().querySelector('h1')?.textContent).toBe('Overview')
-    expect(boxes()).toEqual(expect.arrayContaining(['Performance', 'Needs attention', 'Pipeline by stage', 'Project health', 'Billing and collections', 'Upcoming', 'Territories']))
+    expect(boxes()).toEqual(expect.arrayContaining(['Performance', 'Needs attention', 'Pipeline by stage', 'Project health', 'Billing and collections', 'Upcoming', 'Sales by territory']))
     const press = (name: string) => act(async () => [...main().querySelectorAll('button')].find((b) => b.textContent === name)!.click())
     await press('My work')
     expect(main().querySelector('h1')?.textContent).toBe('My work')
@@ -66,7 +66,7 @@ describe('each role gets its own dashboard', () => {
     await dashboardAs('Project Manager')
     expect(main().querySelector('h1')?.textContent).toBe('My work')
     expect(main().querySelector('[aria-label="View"]')).toBeNull()
-    expect(boxes()).toEqual(expect.arrayContaining(['Needs you', 'My projects', 'Upcoming']))
+    expect(boxes()).toEqual(expect.arrayContaining(['Needs you', 'My projects', 'Upcoming', 'Sales by territory']))
   })
 })
 
@@ -164,4 +164,19 @@ it('only the model, its sample and the clock read the fixed sample date', () => 
   const source = import.meta.glob<string>('./**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })
   const users = Object.keys(source).filter((f) => !f.includes('.test.') && /\bTODAY\b/.test(source[f]!))
   expect(users.sort()).toEqual(['./pms/clock.ts', './pms/model.ts', './pms/sample.ts'])
+})
+
+it('shows profit for the same projects on both dashboards, and overall sales to a project manager', async () => {
+  const { profitTotals, projectProfits } = await import('./pms/profit')
+  const { figures, short } = await import('./sales')
+  const { shortPeso } = await import('./pms/rules')
+  const totals = (manager: string) => profitTotals(projectProfits(getDb(), metricsFor(getDb(), { manager, months: 6 }).rows.map((r) => r.p)))
+  await dashboardAs('System Administrator')
+  const all = totals('')
+  expect(figure('Gross profit')).toBe(shortPeso(all.profit))
+  expect(figure('Planned margin')).toBe(`${Math.round(all.plannedMargin! * 100)}%`)
+  await dashboardAs('Project Manager')
+  expect(figure('Gross profit')).toBe(shortPeso(totals(userOf('Project Manager').employeeId!).profit))
+  const sales = main().querySelector('section[aria-label="Sales by territory"]')!
+  expect(sales.textContent).toContain(`All territories${short(figures(null, 'quarter').booked)}`)
 })
