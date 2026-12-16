@@ -98,3 +98,8 @@ dialog.palette[open] { @apply animate-fade; }
 
 /* Fine vertical rules in the current text color, for a bar too full to draw one tick per item. */
 .ruled { background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3px); }
+
+/* The Horizon radar's sweep: one slow turn a minute, still for those who ask for less motion. */
+.radar-sweep { transform-box: view-box; transform-origin: 300px 300px; animation: radar-sweep 60s linear infinite; }
+@keyframes radar-sweep { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .radar-sweep { animation: none; } }
