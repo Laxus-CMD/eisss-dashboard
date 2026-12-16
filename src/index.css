@@ -95,3 +95,6 @@ dialog.palette[open] { @apply animate-fade; }
     .grow-in { animation: none; }
   }
 }
+
+/* Fine vertical rules in the current text color, for a bar too full to draw one tick per item. */
+.ruled { background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3px); }

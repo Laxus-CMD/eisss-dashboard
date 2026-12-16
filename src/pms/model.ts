@@ -87,7 +87,8 @@ export interface CostEntry { id: Id; number: string; projectId: Id; budgetId: Id
 
 export type TaskStatus = 'Not Started' | 'In Progress' | 'Completed'
 export const TASK_STATUSES: TaskStatus[] = ['Not Started', 'In Progress', 'Completed']
-export interface Task { id: Id; projectId: Id; name: string; description: string; status: TaskStatus; assigneeId: Id; due: string; completedOn: string; priority: Priority }
+/** A subtask names its parent task in parentId. One level only: a subtask has no subtasks of its own. */
+export interface Task { id: Id; projectId: Id; parentId?: Id; name: string; description: string; status: TaskStatus; assigneeId: Id; due: string; completedOn: string; priority: Priority }
 export interface PersonalTask { id: Id; userId: Id; text: string; done: boolean }
 
 /** One record of who did what, kept on each document. */

@@ -1,14 +1,13 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Clock, GripVertical, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Clock, GripVertical, ListChecks, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { cn, daysBetween } from '../../lib'
-import { PRIORITIES, TASK_STATUSES, type Task, type TaskStatus } from '../model'
+import { TASK_STATUSES, type Db, type Task, type TaskStatus } from '../model'
 import { today } from '../clock'
 import { overlaps, phaseStatus, timelineSummary } from '../rules'
-import { commit, nameOf, toast, uid, useSession } from '../store'
-import { Ask, Chip, day, Empty, Field, NewButton, PageHead, SearchBox, Select, Sheet, Status, Table, Tabs, Tile, Tiles, Toolbar, type Col, IconBtn } from '../ui'
-import { Card, HUE } from '../../components/Card'
-import { Meter } from '../../components/Meter'
-import Picker from '../../components/Picker'
+import { commit, nameOf, uid, useSession } from '../store'
+import { Chip, day, Empty, PageHead, SearchBox, Select, Status, Tabs, Tile, Tiles, Toolbar, IconBtn } from '../ui'
+import { Card } from '../../components/Card'
+import { moveTask } from './tasks/actions'
 
 const dueText = (t: Task) => {
   if (t.status === 'Completed') return `Done ${day(t.completedOn)}`
@@ -16,16 +15,8 @@ const dueText = (t: Task) => {
   return n === 0 ? 'Due today' : n < 0 ? `${-n} day${n === -1 ? '' : 's'} late` : `Due in ${n} day${n === 1 ? '' : 's'}`
 }
 const late = (t: Task) => t.status !== 'Completed' && t.due < today()
-
-function moveTask(t: Task, status: TaskStatus) {
-  if (t.status === status) return
-  commit({ action: 'update', type: 'Task', refId: t.id, ref: t.name, old: { task_status: t.status }, new: { task_status: status } }, (d) => {
-    const x = d.tasks.find((k) => k.id === t.id)!
-    x.status = status
-    x.completedOn = status === 'Completed' ? today() : ''
-  })
-  toast(`${t.name} moved to ${status}`)
-}
+/** "Subtask of Mobilize crew", so a subtask seen on its own still says where it belongs. */
+const parentOf = (db: Db, t: Task) => (t.parentId ? db.tasks.find((k) => k.id === t.parentId)?.name : undefined)
 
 // ---------- My Tasks ----------
 
@@ -54,6 +45,7 @@ export function MyTasks() {
                 <li key={t.id} className="surface flex flex-wrap items-center gap-3 !p-4">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{t.name}</p>
+                    {parentOf(db, t) && <p className="text-xs text-mute">Subtask of {parentOf(db, t)}</p>}
                     <p className="text-xs text-mute"><span className="num">{nameOf.wo(db, t.projectId)}</span> · {nameOf.project(db, t.projectId)}</p>
                   </div>
                   <span className={cn('num text-sm', late(t) ? 'font-medium text-late' : 'text-mute')}>{dueText(t)}</span>
@@ -91,88 +83,7 @@ export function MyTasks() {
 
 // ---------- Project Tasks ----------
 
-function TaskForm({ task, projectId, onClose }: { task?: Task; projectId: string; onClose: () => void }) {
-  const { db } = useSession()
-  const [t, setT] = useState<Task>(task ?? { id: uid('tsk'), projectId, name: '', description: '', status: 'Not Started', assigneeId: '', due: today(), completedOn: '', priority: 'Medium' })
-  const [e, setE] = useState<Record<string, string>>({})
-  const save = () => {
-    const x: Record<string, string> = {}
-    if (!t.name.trim()) x.name = 'Task name is required.'
-    if (!t.assigneeId) x.assigneeId = 'Assign the task to someone.'
-    if (!t.due) x.due = 'Due date is required.'
-    setE(x)
-    if (Object.keys(x).length) return
-    commit({ action: task ? 'update' : 'create', type: 'Task', refId: t.id, ref: t.name, old: task ? { task_status: task.status, due_date: task.due } : null, new: { task_name: t.name, task_status: t.status, due_date: t.due } }, (d) => {
-      const fixed = { ...t, completedOn: t.status === 'Completed' ? t.completedOn || today() : '' }
-      const i = d.tasks.findIndex((k) => k.id === t.id)
-      if (i >= 0) d.tasks[i] = fixed
-      else d.tasks.push(fixed)
-    })
-    toast(task ? 'Task saved' : 'Task added')
-    onClose()
-  }
-  return (
-    <Sheet open title={task ? 'Edit task' : 'New task'} sub={nameOf.project(db, projectId)} onClose={onClose} footer={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn-main" onClick={save}>Save task</button></>}>
-      <div className="grid gap-4">
-        <Field label="Task name" required error={e.name}>{(p) => <input {...p} value={t.name} onChange={(ev) => setT({ ...t, name: ev.target.value })} className="input" />}</Field>
-        <Field label="Description">{(p) => <textarea {...p} rows={3} value={t.description} onChange={(ev) => setT({ ...t, description: ev.target.value })} className="input py-2" />}</Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Assigned to" required error={e.assigneeId}>{(p) => <Picker {...p} value={t.assigneeId} onChange={(ev) => setT({ ...t, assigneeId: ev.target.value })} className="input"><option value="">Select…</option>{db.employees.filter((x) => !x.archived).map((x) => <option key={x.id} value={x.id}>{x.firstName} {x.lastName}</option>)}</Picker>}</Field>
-          <Field label="Due date" required error={e.due}>{(p) => <input {...p} type="date" value={t.due} onChange={(ev) => setT({ ...t, due: ev.target.value })} className="input" />}</Field>
-          <Field label="Status">{(p) => <Picker {...p} value={t.status} onChange={(ev) => setT({ ...t, status: ev.target.value as TaskStatus })} className="input">{TASK_STATUSES.map((s) => <option key={s}>{s}</option>)}</Picker>}</Field>
-          <Field label="Priority">{(p) => <Picker {...p} value={t.priority} onChange={(ev) => setT({ ...t, priority: ev.target.value as Task['priority'] })} className="input">{PRIORITIES.map((s) => <option key={s}>{s}</option>)}</Picker>}</Field>
-        </div>
-      </div>
-    </Sheet>
-  )
-}
-
-/** Fix for finding F6: the page picks a project itself instead of a broken link parameter. */
-function useProjectPick() {
-  const { db } = useSession()
-  const list = db.projects.filter((p) => !p.archived).sort((a, b) => b.woDate.localeCompare(a.woDate))
-  const fromUrl = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('project_id') ?? ''
-  const [id, setId] = useState(list.some((p) => p.id === fromUrl) ? fromUrl : list.find((p) => p.status === 'In Progress')?.id ?? list[0]?.id ?? '')
-  return { id, setId, list }
-}
-
-export function ProjectTasks() {
-  const { db, can } = useSession()
-  const { id, setId, list } = useProjectPick()
-  const [edit, setEdit] = useState<{ task?: Task } | null>(null)
-  const [del, setDel] = useState<Task | null>(null)
-  const tasks = db.tasks.filter((t) => t.projectId === id)
-  const project = db.projects.find((p) => p.id === id)
-  const doneN = tasks.filter((t) => t.status === 'Completed').length
-  const cols: Col<Task>[] = [
-    { key: 'name', label: 'Task', render: (t) => <span className="block min-w-[160px]">{t.name}{t.description && <span className="block text-xs text-mute">{t.description}</span>}</span>, sort: (t) => t.name },
-    { key: 'who', label: 'Assigned to', render: (t) => nameOf.emp(db, t.assigneeId), sort: (t) => nameOf.emp(db, t.assigneeId) },
-    { key: 'due', label: 'Due', render: (t) => <span className={cn('num whitespace-nowrap', late(t) && 'font-medium text-late')}>{day(t.due)}<span className="block text-xs font-normal text-mute">{dueText(t)}</span></span>, sort: (t) => t.due },
-    { key: 'pri', label: 'Priority', render: (t) => <Status s={t.priority} />, sort: (t) => PRIORITIES.indexOf(t.priority), hideBelow: 'md' },
-    { key: 'status', label: 'Status', render: (t) => <Status s={t.status} />, sort: (t) => TASK_STATUSES.indexOf(t.status) },
-    { key: 'act', label: 'Actions', render: (t) => can('projects.edit') ? <span className="flex gap-1"><IconBtn label={`Edit ${t.name}`} onClick={() => setEdit({ task: t })}><Pencil size={15} /></IconBtn><IconBtn label={`Delete ${t.name}`} onClick={() => setDel(t)}><Trash2 size={15} /></IconBtn></span> : null },
-  ]
-  return (
-    <div>
-      <PageHead title="Project Tasks" count={project ? `${project.woNumber} · ${tasks.length} tasks` : undefined}>
-        <NewButton onClick={() => setEdit({})} disabled={!can('projects.edit') || !id} why="Needs the projects.edit permission">New task</NewButton>
-      </PageHead>
-      <Toolbar>
-        <Select label="Project" value={id} onChange={(v) => setId(v)} options={list.map((p) => ({ value: p.id, label: `${p.woNumber} · ${p.name}` }))} className="min-w-[260px] flex-1 sm:max-w-md" />
-      </Toolbar>
-      <Tiles>
-        <Tile icon={ListChecks} hue="projects" label="Progress" value={`${tasks.length ? Math.round((doneN / tasks.length) * 100) : 0}%`} note={`${doneN} of ${tasks.length} done`}><div className="mt-3"><Meter value={tasks.length ? doneN / tasks.length : 0} color={HUE.projects} label={`${doneN} of ${tasks.length} done`} /></div></Tile>
-        <Tile icon={Clock} hue="projects" label="Late" value={String(tasks.filter(late).length)} tone={tasks.some(late) ? 'late' : undefined} />
-      </Tiles>
-      <Table label="Tasks" rows={tasks} cols={cols} rowKey={(t) => t.id} initialSort={{ key: 'due', down: false }} empty="No tasks for this project yet." />
-      {edit && <TaskForm task={edit.task} projectId={id} onClose={() => setEdit(null)} />}
-      <Ask open={!!del} title={`Delete "${del?.name}"?`} body="This cannot be undone." confirm="Delete task" danger onClose={() => setDel(null)} onConfirm={() => {
-        if (del) { commit({ action: 'delete', type: 'Task', refId: del.id, ref: del.name, old: { task_name: del.name }, new: null }, (d) => { d.tasks = d.tasks.filter((k) => k.id !== del.id) }); toast('Task deleted') }
-        setDel(null)
-      }} />
-    </div>
-  )
-}
+export { ProjectTasks } from './tasks/ProjectTasks'
 
 // ---------- Kanban ----------
 
@@ -213,6 +124,7 @@ export function Kanban() {
                       <GripVertical size={15} aria-hidden className="mt-1 shrink-0 cursor-grab text-silver max-md:hidden" />
                       <div className="min-w-0 flex-1">
                         <p className="font-medium leading-snug">{t.name}</p>
+                        {parentOf(db, t) && <p className="text-xs text-mute">Subtask of {parentOf(db, t)}</p>}
                         <p className="mt-1 truncate text-xs text-mute"><span className="num">{nameOf.wo(db, t.projectId)}</span> · {nameOf.project(db, t.projectId)}</p>
                       </div>
                       {t.priority === 'High' && <Chip tone="late">High</Chip>}

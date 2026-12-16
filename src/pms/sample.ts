@@ -217,6 +217,15 @@ export function sampleData() {
       tasks.push({ id: id('tsk'), projectId: p.id, name: TASKS[Math.min(k * 2 + r.int(0, 1), TASKS.length - 1)]!, description: '', status, assigneeId: r.pick(employees).id, due, completedOn: status === 'Completed' ? addDays(due, r.int(-3, 4)) : '', priority: r.pick(['Medium', 'Medium', 'High', 'Low'] as Priority[]) })
     }
   }
+  // The demo project shows subtasks: crew mobilization is split into three steps, two of them done.
+  const demo = projects.find((p) => p.name === 'Bag Filter Controls')
+  const crew = tasks.find((t) => t.projectId === demo?.id && t.name === 'Mobilize crew')
+  if (crew) {
+    ;[['Book crew transport', -5, 'Completed'], ['Issue PPE and site passes', -3, 'Completed'], ['Brief crew on site rules', -1, 'Not Started']].forEach(([name, before, status], k) => {
+      const due = addDays(crew.due, before as number)
+      tasks.push({ id: `tsk-sub${k + 1}`, projectId: crew.projectId, parentId: crew.id, name: name as string, description: '', status: status as TaskStatus, assigneeId: crew.assigneeId, due, completedOn: status === 'Completed' ? addDays(TODAY, -k) : '', priority: 'Medium' })
+    })
+  }
   // The signed-in sample user always has work on My Tasks.
   const me = emp('Marco')
   const mine = projects.filter((p) => p.status === 'In Progress').slice(0, 3)
@@ -308,4 +317,25 @@ export function sampleData() {
 
   const settings: Settings = { sod: true, idleMinutes: 30, idleWarningSeconds: 60, overThreshold: -0.05, underThreshold: 0.1, emailCode: true }
   return { categories, woAccounts, accounts, costCenters, customers, employees, vendors, items, roles, users, projects, entries, tasks, personal, prs, pos, rfps, liqs, milestones, materials, usages, audit, settings, seq, currentUserId: pm }
+}
+
+/** The three projects of the Tasks demo: two with work and one with none yet. */
+export const TASKS_DEMO = ['Grid Tie Study', 'Bag Filter Controls', 'Internal ERP Rollout']
+
+/**
+ * A small sample for walking through the Tasks page: the full sample cut down to the demo projects, with everything
+ * that belongs to the others left out. People, roles and master data stay as they are.
+ */
+export function tasksDemo() {
+  const db = sampleData()
+  const keep = new Set(db.projects.filter((p) => TASKS_DEMO.includes(p.name)).map((p) => p.id))
+  const mine = <T extends { projectId: string }>(list: T[]) => list.filter((x) => keep.has(x.projectId))
+  const materials = mine(db.materials)
+  const requests = new Set(materials.map((m) => m.id))
+  return {
+    ...db,
+    projects: db.projects.filter((p) => keep.has(p.id)),
+    entries: mine(db.entries), tasks: mine(db.tasks), prs: mine(db.prs), pos: mine(db.pos), rfps: mine(db.rfps), liqs: mine(db.liqs),
+    milestones: mine(db.milestones), materials, usages: db.usages.filter((u) => requests.has(u.requestId)), audit: [],
+  }
 }
