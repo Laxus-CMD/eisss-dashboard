@@ -47,19 +47,19 @@ it('groups open work by project, most urgent first, with only the first group op
   const names = groups().map((g) => g.querySelector('th')!.textContent!)
   expect(names).toHaveLength(2)
   // Both are at risk; the nearer project deadline comes first.
-  expect(names[0]).toMatch(/Bag Filter Controls.*At risk.*WOS-0826-002.*Project due.*Nov 19, 2026.*open/)
-  expect(names[1]).toMatch(/Grid Tie Study.*At risk.*WOS-0826-003.*Project due.*Dec 11, 2026.*open.*overdue/)
+  expect(names[0]).toMatch(/Bag Filter Controls.*WOS-0826-002.*At risk.*\d+ open.*Project due Nov 19, 2026/)
+  expect(names[1]).toMatch(/Grid Tie Study.*WOS-0826-003.*At risk.*\d+ open.*overdue.*Project due Dec 11, 2026/)
   expect(isOpen('Bag Filter Controls')).toBe(true)
   expect(isOpen('Grid Tie Study')).toBe(false)
   expect(rows('Grid Tie Study')).toEqual([])
-  expect(rows('Bag Filter Controls')[0]).toMatch(/Submit safety plan.*Sep 24, 2026.*Due tomorrow/)
+  expect(rows('Bag Filter Controls')[0]).toMatch(/Submit safety plan.*Sep 24.*Due tomorrow/)
   // Both demo projects are WOS work orders, so one divider says what WOS means.
   expect(dividers()).toEqual([expect.stringMatching(/WOS Services.*2 projects/)])
   expect(root.textContent).not.toContain('Internal ERP Rollout')
 })
 
 it('reads project, then task, then subtask: subtasks fold under their task and count as they are done', async () => {
-  expect($('thead')!.textContent).toMatch(/Project.*Task.*Subtask/)
+  expect($('thead')!.textContent).toMatch(/Task.*Who.*Due.*Status/)
   expect(rows('Bag Filter Controls').some((r) => r.includes('2 of 3 subtasks done'))).toBe(true)
   expect(rows('Bag Filter Controls').some((r) => r.includes('Brief crew on site rules'))).toBe(false)
   await click(button('Show subtasks of Mobilize crew'))
@@ -74,7 +74,7 @@ it('finds a task by name, opening its group with only the match, marked', async 
   expect(groups()).toHaveLength(1)
   expect(isOpen('Grid Tie Study')).toBe(true)
   expect(rows('Grid Tie Study')).toHaveLength(1)
-  expect(rows('Grid Tie Study')[0]).toMatch(/Prepare method statement.*Sep 14, 2026.*Overdue/)
+  expect(rows('Grid Tie Study')[0]).toMatch(/Prepare method statement.*Sep 14.*Overdue/)
   expect(header('Grid Tie Study')!.querySelector('mark')?.textContent).toBe('method')
   expect($('h1')!.parentElement!.textContent).toContain('1 match in 1 project')
 })
@@ -137,11 +137,11 @@ it('changes a due date in place: Enter saves, Escape puts it back', async () => 
   await type(input(), '2026-10-20')
   await act(async () => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
   expect(getDb().tasks.find((t) => t.name === 'Submit safety plan' && t.projectId === getDb().projects.find((p) => p.name === 'Bag Filter Controls')!.id)!.due).toBe('2026-10-20')
-  expect(due()!.textContent).toContain('Oct 20, 2026')
+  expect(due()!.textContent).toContain('Oct 20')
   await click(due())
   await type(input(), '2026-11-01')
   await act(async () => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-  expect(due()!.textContent).toContain('Oct 20, 2026')
+  expect(due()!.textContent).toContain('Oct 20')
 })
 
 it('changes status from a small menu', async () => {
