@@ -1,6 +1,7 @@
 // The Overview's chart, one question at a time: sales against target, or billed against collected.
 // Kept apart so the chart library loads after the page.
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { stillMotion } from '../../lib'
 import { peso, shortPeso } from '../../pms/rules'
 import { axis, CARD, ChartTip, GRID, INK, MUTE } from '../../pms/pages/chartkit'
 import { SERIES, type Month, type Topic } from './figures'
@@ -30,7 +31,7 @@ export default function Performance({ data, topic }: { data: Month[]; topic: Top
           return <ChartTip title={d.label} rows={topic === 'sales' ? [...rows, ['Target', peso(d.target)]] : rows} />
         }} />
         {topic === 'sales' && <ReferenceLine y={data[0]?.target ?? 0} stroke={MUTE} strokeWidth={1.5} strokeDasharray="6 4" ifOverflow="extendDomain" />}
-        {series.map((s) => <Area key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.5} strokeLinecap="round" fill={s.fill ? `url(#fill-${s.key})` : 'none'} dot={false} activeDot={{ r: 6, fill: CARD, stroke: s.color, strokeWidth: 3 }} isAnimationActive={false} />)}
+        {series.map((s) => <Area key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.5} strokeLinecap="round" fill={s.fill ? `url(#fill-${s.key})` : 'none'} dot={false} activeDot={{ r: 6, fill: CARD, stroke: s.color, strokeWidth: 3 }} isAnimationActive={!stillMotion()} animationDuration={600} />)}
       </AreaChart>
     </ResponsiveContainer>
   )

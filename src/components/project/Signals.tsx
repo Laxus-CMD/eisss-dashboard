@@ -1,5 +1,6 @@
 // Small, quiet marks that say how a project is doing. Shared by the dashboard and the Projects page.
 import { Circle, DraftingCompass, FileText, HardHat, Power, ShieldCheck, Zap, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { cn, formatDay } from '../../lib'
 import { Meter } from '../Meter'
 import { Status } from '../Pill'
@@ -19,8 +20,8 @@ const DONE = { Completed: 'done', 'In Progress': 'now', Planned: 'todo' } as con
 const step = (ph: Phase): Step => ({ key: ph.phaseId, name: phaseName(ph), icon: ICON[ph.phaseId] ?? Circle, state: isLate(ph) ? 'late' : DONE[phaseStatus(ph)] })
 
 /** Every phase in order, with an icon for the work it is. Where the project is, at a glance. */
-export function PhaseSteps({ phases, className }: { phases: Phase[]; className?: string }) {
-  return phases.length ? <Steps className={className} steps={phases.map(step)} /> : <span className={cn('text-sm text-mute', className)}>No timeline yet</span>
+export function PhaseSteps({ phases, className, dot }: { phases: Phase[]; className?: string; dot?: (ph: Phase, i: number, node: ReactNode) => ReactNode }) {
+  return phases.length ? <Steps className={className} steps={phases.map(step)} dot={dot && ((_, i, node) => dot(phases[i]!, i, node))} /> : <span className={cn('text-sm text-mute', className)}>No timeline yet</span>
 }
 export const PhaseDot = ({ ph }: { ph: Phase }) => <StepDot step={step(ph)} />
 

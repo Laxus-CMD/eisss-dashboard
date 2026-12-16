@@ -55,7 +55,7 @@ export default function App() {
   return (
     <div className="min-h-dvh lg:flex">
       <Sidebar />
-      <main key={page} className="mx-auto min-w-0 max-w-[1480px] flex-1 p-4 lg:py-8 lg:pl-4 lg:pr-8">
+      <main key={page} className="page-in mx-auto min-w-0 max-w-[1480px] flex-1 p-4 lg:py-8 lg:pl-4 lg:pr-8">
         <PageError>
           {!canOpen(page, can) ? <NoAccess page={page} /> : page === 'Dashboard' ? <Dashboard /> : (
             <Suspense fallback={<Loading page={page} />}>

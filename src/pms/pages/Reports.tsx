@@ -1,7 +1,7 @@
 import { Building2, CalendarClock, ChartColumn, HandCoins, Layers, Printer, Receipt, Scale, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { cn } from '../../lib'
+import { cn, stillMotion } from '../../lib'
 import { BUDGET_GROUPS, CLASSIFICATIONS, type Project } from '../model'
 import { today } from '../clock'
 import { actualsByLine, budgetHealth, downloadCsv, durationDays, invoiceStatus, paidOn, peso, projectBudget, projectSpend, shortPeso, sum, timelineSummary } from '../rules'
@@ -67,7 +67,7 @@ export function VarianceReports() {
                   <ReferenceLine x={db.settings.overThreshold * 100} stroke="rgb(var(--late))" strokeDasharray="4 4" />
                   <ReferenceLine x={db.settings.underThreshold * 100} stroke="rgb(var(--info))" strokeDasharray="4 4" />
                   <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload }) => { const d = payload?.[0]?.payload as { project: string; r: (typeof rows)[number] } | undefined; return active && d ? <ChartTip title={d.project} rows={[['Budget', peso(d.r.budget)], ['Spent', peso(d.r.actual)], ['Headroom', pct(d.r.rate)], ['Health', d.r.health]]} /> : null }} />
-                  <Bar dataKey="rate" radius={4} maxBarSize={18} isAnimationActive={false}>
+                  <Bar dataKey="rate" radius={4} maxBarSize={18} isAnimationActive={!stillMotion()} animationDuration={600}>
                     {ranked.map((r) => <Cell key={r.p.id} fill={r.health === 'Over Budget' ? 'rgb(var(--late))' : r.health === 'Under Budget' ? 'rgb(var(--info))' : 'rgb(var(--good-mark))'} />)}
                   </Bar>
                 </BarChart>
@@ -161,10 +161,10 @@ export function ProjectComparison() {
                   <YAxis {...axis} width={56} tickFormatter={shortPeso} />
                   <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={String(label)} rows={payload.map((p) => [String(p.name), peso(Number(p.value)), String(p.color)])} /> : null} />
                   <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
-                  <Bar dataKey="Budget" fill="rgb(var(--silver))" stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-                  <Bar dataKey="Spent" fill={HUE.projects} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-                  <Bar dataKey="Billed" fill={HUE.plain} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-                  <Bar dataKey="Collected" fill={HUE.billing} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+                  <Bar dataKey="Budget" fill="rgb(var(--silver))" stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={!stillMotion()} animationDuration={600} />
+                  <Bar dataKey="Spent" fill={HUE.projects} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={!stillMotion()} animationDuration={600} />
+                  <Bar dataKey="Billed" fill={HUE.plain} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={!stillMotion()} animationDuration={600} />
+                  <Bar dataKey="Collected" fill={HUE.billing} stroke="rgb(var(--card))" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={!stillMotion()} animationDuration={600} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -232,8 +232,8 @@ export function SalesReports() {
                 <YAxis {...axis} width={56} tickFormatter={shortPeso} />
                 <Tooltip cursor={{ fill: 'rgb(var(--side))' }} content={({ active, payload, label }) => active && payload?.length ? <ChartTip title={String(label)} rows={payload.map((p) => [String(p.name), peso(Number(p.value)), String(p.color)])} /> : null} />
                 <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={legendText} />
-                <Bar dataKey="Invoiced" fill={HUE.plain} stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
-                <Bar dataKey="Collected" fill={HUE.billing} stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+                <Bar dataKey="Invoiced" fill={HUE.plain} stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!stillMotion()} animationDuration={600} />
+                <Bar dataKey="Collected" fill={HUE.billing} stroke="rgb(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!stillMotion()} animationDuration={600} />
               </BarChart>
             </ResponsiveContainer>
           </div>
