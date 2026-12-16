@@ -18,6 +18,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - ui: Add motion to pages, cards, figures and charts (#23) (81fd0b0)
 - projects: Edit priority, status and manager from the list and show each schedule (#24) (a621267)
 - tasks: Show project and task state as pictures instead of sentences (#25) (bc4c08c)
+- projects: New project in three sections with an editable budget table (#26) (21be373)
 
 ### Changed
 
