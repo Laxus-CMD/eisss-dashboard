@@ -1,12 +1,15 @@
 // How the sample database is kept in localStorage: versioned, checked on load and migrated forward.
-import type { Db } from './model'
+import type { CostCenter, Db, Employee, Role } from './model'
+import { HR_ROLE, hrRole, hrSample } from './hris/sample'
 
 /** Bump when the shape of Db changes, and add a step to MIGRATIONS that brings the previous version up. */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 /** The audit log keeps this many newest entries, so it cannot fill the browser's storage on its own. */
 export const AUDIT_CAP = 2000
 
 export interface Saved { v: number; db: Db }
+
+const rows = <T,>(x: unknown) => (Array.isArray(x) ? (x as T[]) : [])
 
 /** Each step takes data at version n and returns it at version n + 1. */
 const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, unknown>> = {
@@ -14,6 +17,12 @@ const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, 
   1: (d) => ({ ...d, seq: d.seq ?? {} }),
   // Version 3 lets Project Managers add and edit their projects' milestones.
   2: (d) => ({ ...d, roles: Array.isArray(d.roles) ? d.roles.map((r: { name?: string; permissions?: string[] }) => (r?.name === 'Project Manager' && Array.isArray(r.permissions) ? { ...r, permissions: [...new Set([...r.permissions, 'milestones.create', 'milestones.edit'])] } : r)) : d.roles }),
+  // Version 4 adds the HRIS: a role for it, and 201 files for the sample people still on the list.
+  3: (d) => ({
+    ...d,
+    roles: !Array.isArray(d.roles) || rows<Role>(d.roles).some((r) => r?.name === HR_ROLE) ? d.roles : [...rows<Role>(d.roles), hrRole()],
+    hrFiles: d.hrFiles ?? hrSample(rows<Employee>(d.employees), rows<CostCenter>(d.costCenters)),
+  }),
 }
 
 const kind = (x: unknown) => (Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x)

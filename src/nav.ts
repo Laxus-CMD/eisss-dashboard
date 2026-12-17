@@ -1,5 +1,5 @@
 import {
-  Boxes, CheckCheck, FileBarChart, FolderKanban, LayoutDashboard, ListChecks, Map, Receipt, ScrollText, ShoppingCart, SlidersHorizontal, TrendingUp, Users, Wallet, Database, ClipboardList, Flag,
+  Boxes, CheckCheck, FileBarChart, FolderKanban, LayoutDashboard, ListChecks, Map, Receipt, ScrollText, ShoppingCart, SlidersHorizontal, TrendingUp, Users, Wallet, Database, ClipboardList, Flag, IdCard,
   type LucideIcon,
 } from 'lucide-react'
 import { useMemo, useSyncExternalStore } from 'react'
@@ -47,6 +47,12 @@ export const NAV: NavSection[] = [
     ],
   },
   {
+    title: 'People',
+    entries: [
+      { icon: IdCard, label: 'HRIS', views: ['HRIS', 'Employee Records', 'HR Forms and Reports'] },
+    ],
+  },
+  {
     title: 'Admin',
     collapsible: true,
     entries: [
@@ -82,7 +88,7 @@ const NAMES: Record<string, string> = {
   'Audit Logs': 'Audit Log',
 }
 /** Names for the tabs, where the menu name would repeat the group. */
-const TAB_NAMES: Record<string, string> = { 'Project Tasks': 'List', 'Material Requests': 'Requests', 'Variance Reports': 'Variance', 'Purchase Requisitions': 'Requisitions', 'Add/Edit Users': 'Users', 'Cost Centers': 'Cost Centers' }
+const TAB_NAMES: Record<string, string> = { 'Project Tasks': 'List', 'Material Requests': 'Requests', 'Variance Reports': 'Variance', 'Purchase Requisitions': 'Requisitions', 'Add/Edit Users': 'Users', HRIS: 'Overview', 'Employee Records': 'Employees', 'HR Forms and Reports': 'Forms and Reports', 'Cost Centers': 'Cost Centers' }
 export const nameOf = (id: string) => NAMES[id] ?? id
 export const tabName = (id: string) => TAB_NAMES[id] ?? nameOf(id)
 
