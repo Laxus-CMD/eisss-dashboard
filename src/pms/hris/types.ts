@@ -59,6 +59,11 @@ export interface HrFile {
 /** What the printed forms say about the company. */
 export interface HrForms { company: string; logo: string; docNumber: string; revision: string; effectivity: string; officer: string; rules: string[] }
 
+/** One person's day. At most one for each person and date. A time out earlier than the time in is on the next day. */
+export interface TimeEntry { id: Id; employeeId: Id; date: string; kind: 'work' | 'leave'; in: string; out: string; note: string }
+/** The company's working hours. Days count from 0, which is Sunday. */
+export interface HrTime { start: string; end: string; breakMinutes: number; graceMinutes: number; overtimeFrom: number; days: number[]; holidays: { date: string; name: string }[] }
+
 /** One person as the HRIS shows them: the employee and their 201 file. `hasFile` is false until something is saved. */
 export interface Person { id: Id; e: Employee; f: HrFile; hasFile: boolean }
 

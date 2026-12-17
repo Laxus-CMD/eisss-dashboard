@@ -9,6 +9,7 @@ import { Milestones } from './pages/Milestones'
 import { MaterialRequests, MaterialUsages } from './pages/Materials'
 import Projects from './pages/Projects'
 import { ProjectComparison, SalesReports, VarianceReports } from './pages/Reports'
+import { Attendance } from './pages/hris/Attendance'
 import { Documents } from './pages/hris/Documents'
 import { Overview } from './pages/hris/Overview'
 import { People } from './pages/hris/People'
@@ -38,6 +39,7 @@ const PAGES: Record<string, () => ReactElement> = {
   'Sales Reports': () => <SalesReports />,
   HRIS: () => <Overview />,
   'Employee Records': () => <People />,
+  Attendance: () => <Attendance />,
   'HR Forms and Reports': () => <Documents />,
   'Add/Edit Users': () => <Users />,
   'Roles & Permissions': () => <Roles />,

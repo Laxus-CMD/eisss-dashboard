@@ -33,6 +33,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   'Roles & Permissions': ['manage.role', 'users.view'],
   HRIS: ['hris.view'],
   'Employee Records': ['hris.view'],
+  Attendance: ['hris.view'],
   'HR Forms and Reports': ['hris.view'],
   'Audit Logs': ['audit_logs.view'],
   ...Object.fromEntries(MASTER.map((p) => [p, ['pre_data_setup.view']])),

@@ -40,6 +40,7 @@ export function removePerson(p: Person) {
   commit({ action: 'delete', type: 'Employee record', refId: p.id, ref: `${p.f.number} ${fullName(p.e)}`.trim(), old: { number: p.f.number, position: p.e.position }, new: null }, (d) => {
     d.employees = d.employees.filter((e) => e.id !== p.id)
     d.hrFiles = d.hrFiles.filter((f) => f.employeeId !== p.id)
+    d.attendance = d.attendance.filter((t) => t.employeeId !== p.id)
   })
 }
 

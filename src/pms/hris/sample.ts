@@ -78,3 +78,5 @@ export const hrFormsSample = (): HrForms => ({
   company: 'EISSS', logo: '', docNumber: 'HR-FR-02', revision: '00', effectivity: '', officer: '',
   rules: ['That all employees regardless of their employment status shall at all times demonstrates courtesy to all their supervisors and fellow-employees. In the event that there are issues that needs to be resolve, the aggrieved employee shall file a formal complaint before the Administrative Office and the same shall undergo a conciliation proceeding to determine the gravity of the offense and if found with merit, the Administrative Officer shall make his/her recommendation to the governing authorities of the company and upon its approval, the respondent shall face its corresponding sanction/s and/or consequence/s, unless ruled otherwise by the aforesaid governing authorities of the company;'],
 })
+
+export { hrTimeSample, timeSample } from './timeSample'

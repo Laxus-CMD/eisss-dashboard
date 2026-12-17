@@ -99,7 +99,7 @@ describe('saved data across versions', () => {
     expect(db.roles.find((r) => r.name === 'Project Coordinator')!.permissions).not.toContain('milestones.create')
   })
 
-  it('adds the HR role and 201 files to data saved before version 4, and keeps what was there', async () => {
+  it('adds the HR role, 201 files and time records to data saved before version 4, and keeps what was there', async () => {
     const { parseSaved } = await import('./persist')
     const { sampleData } = await import('./model')
     const old = sampleData() as unknown as Record<string, unknown> & { roles: { id: string }[]; employees: { id: string; firstName: string }[] }
@@ -107,11 +107,15 @@ describe('saved data across versions', () => {
     old.employees[0]!.firstName = 'Kept'
     delete old.hrFiles
     delete old.hrForms
+    delete old.attendance
+    delete old.hrTime
     const db = parseSaved(JSON.stringify({ v: 3, db: old }), sampleData())!
     expect(db.roles.filter((r) => r.id === 'role-hr')).toHaveLength(1)
     expect(db.employees[0]!.firstName).toBe('Kept')
     expect(db.hrFiles.length).toBeGreaterThan(0)
     expect(db.hrForms.company).toBeTruthy()
+    expect(db.attendance.length).toBeGreaterThan(0)
+    expect(db.hrTime.start).toBe('08:00')
   })
 
   it('refuses data from a newer version of the app', async () => {

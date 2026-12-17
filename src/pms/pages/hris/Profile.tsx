@@ -75,7 +75,7 @@ export function Profile({ p, onClose, onEdit }: { p: Person; onClose: () => void
         </Section>
       </div>
       <Ask open={del} onClose={() => setDel(false)} title={used.length ? `${name} cannot be deleted` : `Delete ${name}?`} danger={!used.length} confirm={used.length ? 'OK' : 'Delete'}
-        body={used.length ? `They are named on ${used.join(', ')}. If they left the company, edit the record and set the work status to Left.` : 'The employee and the whole 201 file are removed. This cannot be undone. If they left the company, set the work status to Left instead.'}
+        body={used.length ? `They are named on ${used.join(', ')}. If they left the company, edit the record and set the work status to Left.` : 'The employee, the whole 201 file and all time records are removed. This cannot be undone. If they left the company, set the work status to Left instead.'}
         onConfirm={() => { setDel(false); if (!used.length) { removePerson(p); toast(`${name} deleted`); onClose() } }} />
     </Sheet>
   )
