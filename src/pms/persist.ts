@@ -1,9 +1,11 @@
 // How the sample database is kept in localStorage: versioned, checked on load and migrated forward.
 import type { CostCenter, Db, Employee, Role } from './model'
-import { HR_ROLE, hrRole, hrSample } from './hris/sample'
+import { today } from './clock'
+import { HR_ROLE, hrRole, hrSample, timeSample } from './hris/sample'
+import type { HrFile } from './hris/types'
 
 /** Bump when the shape of Db changes, and add a step to MIGRATIONS that brings the previous version up. */
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 /** The audit log keeps this many newest entries, so it cannot fill the browser's storage on its own. */
 export const AUDIT_CAP = 2000
 
@@ -23,6 +25,8 @@ const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, 
     roles: !Array.isArray(d.roles) || rows<Role>(d.roles).some((r) => r?.name === HR_ROLE) ? d.roles : [...rows<Role>(d.roles), hrRole()],
     hrFiles: d.hrFiles ?? hrSample(rows<Employee>(d.employees), rows<CostCenter>(d.costCenters)),
   }),
+  // Version 5 adds time records, with sample times for the sample people. The work schedule comes from the sample settings.
+  4: (d) => ({ ...d, attendance: d.attendance ?? timeSample(rows<HrFile>(d.hrFiles), today()) }),
 }
 
 const kind = (x: unknown) => (Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x)

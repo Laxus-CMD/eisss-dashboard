@@ -49,7 +49,7 @@ export const NAV: NavSection[] = [
   {
     title: 'People',
     entries: [
-      { icon: IdCard, label: 'HRIS', views: ['HRIS', 'Employee Records', 'HR Forms and Reports'] },
+      { icon: IdCard, label: 'HRIS', views: ['HRIS', 'Employee Records', 'Attendance', 'HR Forms and Reports'] },
     ],
   },
   {

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import App from '../../App'
 import { WARM, warmUp } from '../../test/warm'
+import { today } from '../clock'
 import { HR_ROLE } from '../hris/sample'
 import { commit, getDb, resetSample, switchUser } from '../store'
 
@@ -85,6 +86,37 @@ it('previews each form and report', async () => {
     await visit(`#/hr-forms-and-reports?doc=${doc}`)
     expect(document.querySelector('main svg[role=img]')?.textContent, doc).toContain(words)
   }
+})
+
+it('times someone in, then corrects the time from the same row', async () => {
+  await visit('#/attendance')
+  const first = [...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label')?.startsWith('Time in '))!, name = first.getAttribute('aria-label')!.slice(8)
+  const before = getDb().attendance.length
+  await click(first)
+  expect(getDb().attendance).toHaveLength(before + 1)
+  expect(button(`Time in ${name}`)).toBeNull()
+  await click(button(`Edit times of ${name}`))
+  await type('Time in', '08:40')
+  await click(button('Save', sheet()))
+  expect(getDb().attendance[getDb().attendance.length - 1]).toMatchObject({ date: today(), in: '08:40' })
+  expect(document.querySelector('main')!.textContent).toContain('Late 40m')
+})
+
+it('points to days without a time out and opens them in the timesheet', async () => {
+  await visit('#/attendance')
+  await click(button('Review in Timesheet'))
+  expect(document.querySelector('main table')!.textContent).toContain('1 without time out')
+  await click(document.querySelector('main tbody button'))
+  expect(sheet().textContent).toContain('Days present')
+  await click(sheet().querySelector('li button'))
+  expect(sheet().textContent).toContain('Time out')
+})
+
+it('shows attendance without buttons to someone who may only look', async () => {
+  await act(async () => commit(null, (d) => { d.roles.find((r) => r.name === HR_ROLE)!.permissions = ['hris.view'] }))
+  await visit('#/attendance')
+  expect(document.querySelector('main')!.textContent).toContain('Aquino')
+  expect([...document.querySelectorAll('main button')].filter((b) => /^(Time in|Time out|Edit times|Work schedule)/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))).toEqual([])
 })
 
 it('shows only what a role may do', async () => {

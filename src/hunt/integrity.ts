@@ -99,6 +99,14 @@ export function problems(db: Db): string[] {
     if ((f.status === 'Left') !== !!f.leftOn) bad('status and last day disagree', f.number)
     if (!!db.employees.find((e) => e.id === f.employeeId)?.archived !== (f.status === 'Left')) bad('left and archived disagree', f.number)
   }
+  const clocked = new Set<string>(), clock = /^([01]\d|2[0-3]):[0-5]\d$/
+  for (const t of db.attendance) {
+    const key = `${t.employeeId} ${t.date}`
+    ref('employee', t.employeeId, key); date(t.date, `time record ${key}`)
+    if (clocked.has(key)) bad('two time records for one day', key)
+    clocked.add(key)
+    if (t.kind === 'leave' ? !!(t.in || t.out) : !clock.test(t.in) || (!!t.out && (!clock.test(t.out) || t.out === t.in))) bad('bad times', `${key} ${t.in} ${t.out}`)
+  }
   for (const u of db.usages) { ref('material', u.requestId, 'usage'); ref('item', u.itemId, 'usage'); if (!(u.qty > 0)) bad('bad quantity', `usage ${u.qty}`) }
   for (const u of db.users) { ref('role', u.roleId, u.email); ref('employee', u.employeeId, u.email, true); if (!u.name.trim()) bad('blank name', u.email) }
   if (!db.users.some((u) => u.active && isAdminRole(db, u.roleId))) bad('no active administrator', 'users')
