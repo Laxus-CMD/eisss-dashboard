@@ -41,6 +41,7 @@ export default function CommandMenu() {
       ...(can('procurement.create') ? [{ id: 'a-pr', label: 'New purchase requisition', to: at('Purchase Requisitions', 'new=1') }, { id: 'a-po', label: 'New purchase order', to: at('Purchase Orders', 'new=1') }] : []),
       ...(can('rfp.create') ? [{ id: 'a-rfp', label: 'New request for payment', to: at('Request for Payment', 'new=1') }] : []),
       ...(can('material_requests.create') ? [{ id: 'a-mr', label: 'New material request', to: at('Material Requests', 'new=1') }] : []),
+      ...(can('hris.create') ? [{ id: 'a-emp', label: 'New employee', to: at('Employee Records', 'new=1') }] : []),
     ].map((a) => ({ ...a, group: 'Actions' as const, icon: Plus }))
     const theme: Item[] = [
       { id: 't-light', label: 'Light theme', icon: Sun, run: () => setTheme('light') },
@@ -57,6 +58,7 @@ export default function CommandMenu() {
       ...db.rfps.flatMap((d) => rec(`r-${d.id}`, `${d.number} · ${d.payee}`, 'Request for payment', 'Request for Payment', d.id)),
       ...db.entries.flatMap((e) => rec(`r-${e.id}`, `${e.number} · ${project(e.projectId)?.name ?? ''}`, 'Cost entry', 'Cost Entries', e.id)),
       ...db.materials.flatMap((m) => rec(`r-${m.id}`, `${m.number} · ${project(m.projectId)?.name ?? ''}`, 'Material request', 'Material Requests', m.id)),
+      ...db.hrFiles.flatMap((f) => { const e = db.employees.find((x) => x.id === f.employeeId); return e ? rec(`r-${f.id}`, `${f.number} · ${e.firstName} ${e.lastName}`, 'Employee', 'Employee Records', e.id) : [] }),
     ]
     return [...actions, ...pages, ...theme, ...records]
   }, [db, can])

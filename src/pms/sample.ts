@@ -1,6 +1,7 @@
 // The invented records the app starts with. The same ones every time.
 import { TODAY, type Classification, type Priority, type ProjectStatus, type PaymentTerms, type LeadUnit, type CapOp, WO_PREFIX, PRIORITIES, type PaymentMethod, type BudgetGroup, type Category, type WoAccount, type Account, type CostCenter, type Customer, type Employee, type Vendor, type Item, type BudgetLine, type Phase, type Project, type CostLine, type CostEntry, type TaskStatus, type Task, type PersonalTask, type Step, type DocLine, type DocStatus, type PurchaseRequest, type PurchaseOrder, type PaymentRequest, type LiqStatus, type LiqLine, type Liquidation, type Payment, type Invoice, type Milestone, type MaterialRequest, type Usage, type Role, type User, type Audit, type Settings, seeded, addDays } from './model'
 import { TASK_NOTES } from './sampleNotes'
+import { hrFormsSample, hrOfficer, hrRole, hrSample } from './hris/sample'
 
 const round = (n: number, step = 1000) => Math.round(n / step) * step
 const DAY = 86_400_000
@@ -320,7 +321,11 @@ export function sampleData() {
   audit.sort((a, b) => b.at.localeCompare(a.at))
 
   const settings: Settings = { sod: true, idleMinutes: 30, idleWarningSeconds: 60, overThreshold: -0.05, underThreshold: 0.1, emailCode: true }
-  return { categories, woAccounts, accounts, costCenters, customers, employees, vendors, items, roles, users, projects, entries, tasks, personal, prs, pos, rfps, liqs, milestones, materials, usages, audit, settings, seq, currentUserId: pm }
+  const ines = hrOfficer(TODAY)
+  roles.push(hrRole()); employees.push(ines.employee); users.push(ines.user)
+  const hrFiles = hrSample(employees, costCenters)
+
+  return { hrFiles, hrForms: hrFormsSample(), categories, woAccounts, accounts, costCenters, customers, employees, vendors, items, roles, users, projects, entries, tasks, personal, prs, pos, rfps, liqs, milestones, materials, usages, audit, settings, seq, currentUserId: pm }
 }
 
 /** The three projects of the Tasks demo: two with work and one with none yet. */

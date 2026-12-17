@@ -88,6 +88,17 @@ export function problems(db: Db): string[] {
       if (used > i.approved) bad('used more than approved', `${m.number} ${used} of ${i.approved}`)
     }
   }
+  const filed = new Set<string>()
+  for (const f of db.hrFiles) {
+    ref('employee', f.employeeId, f.number); ref('cc', f.departmentId, f.number, true)
+    if (filed.has(f.employeeId)) bad('two 201 files for one employee', f.number)
+    filed.add(f.employeeId)
+    if (!f.number.trim()) bad('201 file without a number', f.employeeId)
+    for (const [k, v] of Object.entries({ birthdate: f.birthdate, hired: f.hired, 'contract end': f.contractEnd, 'last day': f.leftOn, ...f.papers })) date(v, `${f.number} ${k}`, true)
+    if (f.hired && f.contractEnd && f.contractEnd < f.hired) bad('contract ends before it starts', f.number)
+    if ((f.status === 'Left') !== !!f.leftOn) bad('status and last day disagree', f.number)
+    if (!!db.employees.find((e) => e.id === f.employeeId)?.archived !== (f.status === 'Left')) bad('left and archived disagree', f.number)
+  }
   for (const u of db.usages) { ref('material', u.requestId, 'usage'); ref('item', u.itemId, 'usage'); if (!(u.qty > 0)) bad('bad quantity', `usage ${u.qty}`) }
   for (const u of db.users) { ref('role', u.roleId, u.email); ref('employee', u.employeeId, u.email, true); if (!u.name.trim()) bad('blank name', u.email) }
   if (!db.users.some((u) => u.active && isAdminRole(db, u.roleId))) bad('no active administrator', 'users')

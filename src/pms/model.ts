@@ -131,6 +131,7 @@ export const PERMISSIONS: { group: string; items: { key: string; label: string }
   { group: 'Finance', items: [{ key: 'rfp.view', label: 'View payment requests' }, { key: 'rfp.create', label: 'Create payment requests' }, { key: 'liquidation.view', label: 'View liquidations' }, { key: 'liquidation.create', label: 'Create liquidations' }] },
   { group: 'Milestones', items: ['view', 'create', 'edit', 'delete'].map((a) => ({ key: `milestones.${a}`, label: `${cap(a)} milestones` })) },
   { group: 'Materials', items: ['view', 'create', 'edit', 'approve'].map((a) => ({ key: `material_requests.${a}`, label: `${cap(a)} material requests` })) },
+  { group: 'HRIS', items: ['view', 'create', 'edit', 'delete'].map((a) => ({ key: `hris.${a}`, label: `${cap(a)} employee records` })) },
   { group: 'Setup and reports', items: [...['view', 'create', 'edit', 'delete'].map((a) => ({ key: `pre_data_setup.${a}`, label: `${cap(a)} master data` })), { key: 'reports.view', label: 'View reports' }] },
 ]
 function cap(s: string) { return s[0]!.toUpperCase() + s.slice(1) }
