@@ -19,6 +19,8 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - Projects can be changed from the list: priority, status and manager open a small menu on the row and save through the same checks and audit log as the form. Priority replaces Done vs plan. The Phases column is now Schedule: the current stage, the days left or how late it is, and the work done against the time used, with nothing to set up. Dropdowns opened a second time stay beside their field. (#24) (a621267)
 - Tasks shows state as pictures instead of sentences: project folders in their health color, due date chips with a countdown, a strip of open work and a bar for subtasks. Tasks have descriptions. Views slide between tabs and finished tasks are struck through as they close. Reset the sample data to see the sample descriptions. (#25) (bc4c08c)
 - New project has three sections in place of five steps: Project Details, Delivery Plan and Budget, open in any order without losing entries. Create checks everything at once and goes to the first field that needs attention. Budget is a ledger under a total with its CapEx and OpEx split. Lines are added in a side panel that can stay open for the next line, and in Edit each changed line shows what is pending, with undo and restore. (#26) (21be373)
+- hris: Employee records with the 201 file forms, import and reports (e206cfe)
+- hris: Track time in and time out, with timesheets per payroll period (4d1aaef)
 
 ### Changed
 
