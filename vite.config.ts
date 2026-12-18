@@ -16,5 +16,6 @@ const pagesLoadLate: Plugin = {
 }
 
 export default defineConfig({
+  base: '/eisss-dashboard/',
   plugins: [react(), pagesLoadLate],
 })
