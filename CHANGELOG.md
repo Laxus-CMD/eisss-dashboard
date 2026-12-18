@@ -39,6 +39,10 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - A nightly bug hunt uses the app at random and checks the data stays consistent. Run it with `npm run hunt`. (faa6d1a)
 - The bug hunt checks that every subtask belongs to a task in the same project. (3e59899)
 
+### Other
+
+- Add Deno workflow for linting and testing (52be4a8)
+
 ## [0.3.0] - 2026-12-15
 
 ### Added
