@@ -39,6 +39,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - A nightly bug hunt uses the app at random and checks the data stays consistent. Run it with `npm run hunt`. (faa6d1a)
 - The bug hunt checks that every subtask belongs to a task in the same project. (3e59899)
 - pages: Deploy dashboard to GitHub Pages (2e82626)
+- e2e: Audit run with no code changes (d010599)
 
 ### Other
 
@@ -46,6 +47,10 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - lxc(council): Council passed: 0 critical, 0 major, 0 minor, 2 info · 4 of 4 members (f746cf6)
 - lxc(checks): Tests: passed (307 passed, 0 failed) in 12.2 s · Lint: passed (0 errors, 2 warnings) in (41ac16a)
 - lxc(approve): Approved by owner (8335dae)
+- lxc(build): Ran the end-to-end smoke test and the full CI suite: 76/76 smoke tests, 307/307 tests ov (f956ab2)
+- lxc(checks): Tests: passed (307 passed, 0 failed) in 12.4 s · Lint: passed (0 errors, 2 warnings) in (b0623c8)
+- lxc(approve): Approved by owner (f65912c)
+- lxc(ship): chore(e2e): no changes to ship for simple e2e test run (8e5cfa5)
 
 ## [0.3.0] - 2026-12-15
 
