@@ -38,10 +38,14 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - Fail when a page loads with the first screen (#15) (131bbc7)
 - A nightly bug hunt uses the app at random and checks the data stays consistent. Run it with `npm run hunt`. (faa6d1a)
 - The bug hunt checks that every subtask belongs to a task in the same project. (3e59899)
+- pages: Deploy dashboard to GitHub Pages (2e82626)
 
 ### Other
 
 - Add Deno workflow for linting and testing (52be4a8)
+- lxc(council): Council passed: 0 critical, 0 major, 0 minor, 2 info · 4 of 4 members (f746cf6)
+- lxc(checks): Tests: passed (307 passed, 0 failed) in 12.2 s · Lint: passed (0 errors, 2 warnings) in (41ac16a)
+- lxc(approve): Approved by owner (8335dae)
 
 ## [0.3.0] - 2026-12-15
 
