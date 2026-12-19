@@ -62,7 +62,7 @@ export function PersonForm({ before, start, selfId, check, onClose, onSaved, onD
   const at = SECTIONS.findIndex((s) => s.id === place), next = SECTIONS[at + 1]
   const props = { d, set, e: errors }
   return (
-    <Sheet open wide title={before || selfId ? `Edit ${fullName(first)}` : onDraft ? fullName(first) || 'New employee' : 'New employee'} sub={d.number} onClose={close}
+    <Sheet open wide guard={false} title={before || selfId ? `Edit ${fullName(first)}` : onDraft ? fullName(first) || 'New employee' : 'New employee'} sub={d.number} onClose={close}
       footer={<>
         <button type="button" className="btn mr-auto" onClick={close}>Cancel</button>
         {next && <button type="button" className="btn max-sm:hidden" onClick={() => go(next.id)}>Next: {next.label}</button>}

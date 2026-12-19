@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, Download, Plus, Search, X, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Download, Plus, Search, SearchX, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cn, formatDay } from '../lib'
 import { IconTile, type Hue } from '../components/Card'
@@ -44,7 +44,7 @@ function ViewTabs({ views, page, group, className }: { views: string[]; page: st
   const strip = useRef<HTMLElement>(null)
   const line = useSlider(`views:${group}`, strip, page)
   return (
-    <nav ref={strip} aria-label="Views" className={cn('no-print relative flex gap-1 overflow-x-auto border-b border-line', className)}>
+    <nav ref={strip} aria-label="Views" className={cn('no-print relative flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line', className)}>
       {views.map((v) => (
         <a key={v} href={href(v)} aria-current={v === page ? 'page' : undefined} className={cn('ctl inline-flex shrink-0 items-center rounded-t-box px-3 font-medium transition-colors active:bg-side', v === page ? 'text-ink' : 'text-mute hover:bg-side/60 hover:text-ink')}>{tabName(v)}</a>
       ))}
@@ -91,11 +91,29 @@ export { Chip, Status } from '../components/Pill'
 
 // ---------- Toolbar ----------
 
+/** A page's search. Press / to jump to it, Escape or the cross to clear it. */
 export function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || el.closest('input,textarea,select,[contenteditable],dialog')) return
+      // The first search on the page answers, when a page has more than one.
+      if (document.querySelector('main input[type=search]') !== input.current) return
+      e.preventDefault()
+      input.current?.focus()
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [])
   return (
     <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
       <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-      <input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="input pl-9" />
+      <input ref={input} type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.stopPropagation(); e.preventDefault(); onChange('') } }} className="input px-9" />
+      {value ? (
+        <button type="button" aria-label="Clear search" title="Clear search" onClick={() => { onChange(''); input.current?.focus() }} className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-mute transition-colors hover:bg-side hover:text-ink"><X size={14} aria-hidden /></button>
+      ) : <kbd aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-mark border border-line px-2 font-sans text-xs text-mute max-md:hidden">/</kbd>}
     </div>
   )
 }
@@ -166,7 +184,7 @@ export function Table<T>({ rows, cols, rowKey, onOpen, empty = 'Nothing matches.
                 {onOpen && <td className="td text-mute"><ChevronRight size={16} aria-hidden /></td>}
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={cols.length + (onOpen ? 1 : 0)} className="px-3 py-12 text-center text-mute">{empty}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={cols.length + (onOpen ? 1 : 0)} className="px-3 py-12 text-center text-mute"><SearchX size={20} strokeWidth={1.75} aria-hidden className="mx-auto mb-3 text-silver" />{empty}</td></tr>}
           </tbody>
           {foot}
         </table>
@@ -181,76 +199,7 @@ export function Table<T>({ rows, cols, rowKey, onOpen, empty = 'Nothing matches.
   )
 }
 
-// ---------- Panels ----------
-
-/** A panel from the right. Escape, the close button and the backdrop close it. */
-export function Sheet({ open, title, sub, onClose, children, footer, wide, className }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; className?: string }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
-  }, [open])
-  return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
-    <dialog ref={ref} aria-label={title} className={cn('sheet', wide && '!max-w-[920px]', className)} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      {open && (
-        <div className="flex h-full flex-col">
-          <div className="flex items-start justify-between gap-3 border-b border-line bg-card px-4 py-3 sm:px-6">
-            <div className="min-w-0">
-              <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-              {sub && <div className="mt-1 text-sm text-mute">{sub}</div>}
-            </div>
-            <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-box hover:bg-side"><X size={18} /></button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
-          {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-card px-4 py-3 sm:px-6">{footer}</div>}
-        </div>
-      )}
-    </dialog>
-  )
-}
-
-/** Asks for a reason or a confirmation. `needText` makes the reason required. */
-export function Ask({ open, title, body, confirm, danger, needText, minLength = 0, textLabel = 'Remarks', onClose, onConfirm }: { open: boolean; title: string; body?: ReactNode; confirm: string; danger?: boolean; needText?: boolean; minLength?: number; textLabel?: string; onClose: () => void; onConfirm: (text: string) => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const [text, setText] = useState('')
-  const [err, setErr] = useState('')
-  const id = useId()
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) { setText(''); setErr(''); d.showModal() }
-    if (!open && d.open) d.close()
-  }, [open])
-  const go = () => {
-    if (needText && text.trim().length < Math.max(1, minLength)) { setErr(minLength > 1 ? `${textLabel} needs at least ${minLength} characters.` : `${textLabel} is required.`); return }
-    onConfirm(text.trim())
-  }
-  return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape
-    <dialog ref={ref} aria-label={title} className="modal" onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      {open && (
-        <form className="grid gap-3 p-5" onSubmit={(e) => { e.preventDefault(); go() }}>
-          <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-          {body && <div className="text-mute">{body}</div>}
-          {needText !== undefined && (
-            <div>
-              <label htmlFor={id} className="label">{textLabel}{needText && <span className="text-late"> *</span>}</label>
-              <textarea id={id} autoFocus rows={3} value={text} aria-invalid={!!err} aria-describedby={err ? `${id}-e` : undefined} onChange={(e) => { setText(e.target.value); setErr('') }} className="input py-2" />
-              {err && <p id={`${id}-e`} className="mt-1 text-sm text-late">{err}</p>}
-            </div>
-          )}
-          <div className="mt-1 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="btn">Cancel</button>
-            <button type="submit" autoFocus={needText === undefined} className={danger ? 'btn-danger' : 'btn-main'}>{confirm}</button>
-          </div>
-        </form>
-      )}
-    </dialog>
-  )
-}
+export { Ask, Sheet } from './panels'
 
 // ---------- Form fields ----------
 
@@ -303,7 +252,7 @@ export function History({ steps, name }: { steps: { action: string; by: string; 
 
 export function Tabs<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[]; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-line">
+    <div role="tablist" aria-label={label} className="no-print mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
       {items.map((t) => (
         <button key={t.id} type="button" role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)} className={cn('ctl -mb-px whitespace-nowrap border-b-2 px-3 font-medium transition-colors', value === t.id ? 'border-ink text-ink' : 'border-transparent text-mute hover:text-ink')}>
           {t.label}{t.count !== undefined && <span className="num ml-2 opacity-70">{t.count}</span>}
