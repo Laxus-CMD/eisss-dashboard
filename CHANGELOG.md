@@ -21,6 +21,7 @@ How it is kept: on each push to `main` a GitHub Action adds every new commit und
 - New project has three sections in place of five steps: Project Details, Delivery Plan and Budget, open in any order without losing entries. Create checks everything at once and goes to the first field that needs attention. Budget is a ledger under a total with its CapEx and OpEx split. Lines are added in a side panel that can stay open for the next line, and in Edit each changed line shows what is pending, with undo and restore. (#26) (21be373)
 - hris: Employee records with the 201 file forms, import and reports (e206cfe)
 - hris: Track time in and time out, with timesheets per payroll period (4d1aaef)
+- ui: Smoother panels, tabs and search, and a prompt before unsaved work is lost (#32) (ea1ffd7)
 
 ### Changed
 
