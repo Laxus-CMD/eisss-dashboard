@@ -5,9 +5,18 @@
 /* Colors, type sizes, radii and elevation come from src/design/tokens.ts through tailwind.config.ts. */
 
 @layer base {
-  html { @apply bg-side text-ink; -webkit-text-size-adjust: 100%; }
-  body { @apply font-sans text-sm; }
+  /* The gutter is always kept, so the page does not jump sideways between a short page and a long one, or when a panel opens. */
+  html { @apply bg-side text-ink; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scrollbar-gutter: stable; }
+  body { @apply font-sans text-sm; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  /* Thin scrollbars in the theme's own greys, in place of the system's wide ones. */
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--silver)) transparent; }
+  ::selection { background: rgb(var(--accent-bg)); color: rgb(var(--ink)); }
+  h1, h2, h3 { text-wrap: balance; }
   :focus-visible { @apply outline outline-2 outline-offset-2 outline-ink; }
+  /* A panel takes the focus itself when it opens, so no button inside wears a ring nobody asked for. Tab goes to the first control. */
+  dialog:focus-visible, main:focus-visible { outline: none; }
+  /* The page behind an open panel stays put. */
+  html:has(dialog:modal) { overflow: hidden; }
   /* Dark cards need a light ring. */
   .on-ink :focus-visible { @apply outline-white; }
   /* Native pickers and inputs follow the theme. */
@@ -48,7 +57,8 @@
 
 dialog.drawer { @apply m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-side p-0 text-ink; }
 dialog.drawer[open] { @apply animate-drawer; }
-dialog.drawer::backdrop, dialog.sheet::backdrop, dialog.modal::backdrop, dialog.palette::backdrop { background: rgb(18 17 15 / 0.5); }
+dialog.drawer::backdrop, dialog.sheet::backdrop, dialog.modal::backdrop, dialog.palette::backdrop { background: rgb(18 17 15 / 0.5); animation: veil-in 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes veil-in { from { opacity: 0; } }
 
 /* A panel from the right for records and forms. Full screen on phones. */
 dialog.sheet { @apply m-0 ml-auto h-dvh max-h-none w-full max-w-[640px] bg-card p-0 text-ink shadow-raised; }
@@ -65,6 +75,31 @@ dialog.sheet .tile { @apply rounded-box border-0 bg-paper shadow-none; }
 /* Search and actions, near the top so results have room. */
 dialog.palette { @apply mx-auto mt-16 sm:mt-24 w-[calc(100%-24px)] max-w-xl overflow-hidden rounded-box border border-line bg-card p-0 text-ink shadow-raised; }
 dialog.palette[open] { @apply animate-fade; }
+
+/* The way out. A closing panel is gone at once; its picture (src/components/leave.ts) plays the exit above everything else.
+   Leaving is quicker than arriving, and speeds up as it goes. */
+.ghost { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; overflow: hidden; background: transparent; pointer-events: none; }
+.ghost > .veil { position: absolute; inset: 0; background: rgb(18 17 15 / 0.5); animation: veil-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.ghost > dialog[open] { position: absolute; margin: 0; max-width: none; max-height: none; animation: pop-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.ghost > dialog.sheet[open] { animation: sheet-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.ghost > dialog.drawer[open] { animation: drawer-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+@keyframes veil-out { to { opacity: 0; } }
+@keyframes pop-out { to { opacity: 0; translate: 0 8px; } }
+@keyframes sheet-out { to { translate: 100% 0; } }
+@keyframes drawer-out { to { translate: -100% 0; } }
+
+/* Messages float above open panels. */
+.toast { position: fixed; inset: auto 0 16px 0; width: auto; max-width: none; margin: 0; border: 0; padding: 0 12px; overflow: visible; background: transparent; color: inherit; pointer-events: none; }
+.toast-out { animation: pop-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+
+/* A page that is still loading shows its shape, breathing slowly so it reads as working. */
+.bone { @apply rounded-box bg-line/70; animation: bone 1200ms ease-in-out infinite alternate; }
+@keyframes bone { to { opacity: 0.45; } }
+
+/* A section that folds: its height glides, and what is folded away cannot be reached. */
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 260ms; }
+.fold > * { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
+.fold[data-shut] { grid-template-rows: 0fr; visibility: hidden; }
 
 /* Theme changes swap every color at once, without a half-done fade. */
 .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }

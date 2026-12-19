@@ -1,11 +1,14 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
 import CommandMenu from './components/CommandMenu'
 import Toast from './components/Toast'
 import Dashboard from './components/Dashboard'
 import Sidebar from './components/Sidebar'
-import { nameOf, usePage } from './nav'
+import Skeleton from './components/Skeleton'
+import { nameOf, placeOf, usePage } from './nav'
 import { canOpen } from './pms/access'
 import { useSession } from './pms/store'
+import { visited } from './recent'
+import { useScrollMemory } from './scroll'
 
 // Loaded when opened, because the chart library is large.
 const Territories = lazy(() => import('./components/territories/Territories'))
@@ -43,20 +46,25 @@ const NoAccess = ({ page }: { page: string }) => (
   </div>
 )
 
-const Loading = ({ page }: { page: string }) => <p role="status" className="py-16 text-center text-mute">Opening {nameOf(page)}</p>
+const Loading = ({ page }: { page: string }) => <Skeleton label={`Opening ${nameOf(page)}`} />
 
 export default function App() {
   const page = usePage()
   const { can } = useSession()
+  const main = useRef<HTMLElement>(null)
+  useScrollMemory(page)
   useEffect(() => {
     document.title = `${nameOf(page)} · EISSS`
-    window.scrollTo(0, 0)
+    visited(page)
   }, [page])
+  // The views of one menu entry are tabs of one page: the page stays put and only what is under the tabs changes.
+  const group = placeOf(page)?.entry.label ?? page
   return (
     <div className="min-h-dvh lg:flex">
+      <button type="button" onClick={() => main.current?.focus()} className="btn-main no-print fixed left-3 top-3 z-50 -translate-y-16 opacity-0 transition focus:translate-y-0 focus:opacity-100">Skip to the page</button>
       <Sidebar />
-      <main key={page} className="page-in mx-auto min-w-0 max-w-[1480px] flex-1 p-4 lg:py-8 lg:pl-4 lg:pr-8">
-        <PageError>
+      <main ref={main} tabIndex={-1} key={group} className="page-in mx-auto min-w-0 max-w-[1480px] flex-1 p-4 lg:py-8 lg:pl-4 lg:pr-8">
+        <PageError key={page}>
           {!canOpen(page, can) ? <NoAccess page={page} /> : page === 'Dashboard' ? <Dashboard /> : (
             <Suspense fallback={<Loading page={page} />}>
               {page === 'Territories' ? <Territories /> : <Pms page={page} />}

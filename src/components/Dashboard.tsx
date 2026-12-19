@@ -3,6 +3,7 @@ import { cn, storage } from '../lib'
 import { go, useRoute } from '../nav'
 import { FULL_ACCESS } from '../pms/rules'
 import { useSession } from '../pms/store'
+import Skeleton from './Skeleton'
 import Switch from './Switch'
 import MyWork from './dashboard/MyWork'
 import Overview from './dashboard/Overview'
@@ -28,7 +29,7 @@ export default function Dashboard() {
   const tab = TABS.find((t) => t.id === (params.get('tab') ?? ''))?.id ?? ''
   return (
     <div className="mx-auto max-w-screen-2xl">
-      <nav aria-label="Dashboard tabs" className="no-print mb-6 flex gap-1 overflow-x-auto border-b border-line">
+      <nav aria-label="Dashboard tabs" className="no-print mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
         {TABS.map((t) => (
           <a key={t.id} href={t.id ? `#/?tab=${t.id}` : '#/'} aria-current={t.id === tab ? 'page' : undefined}
             onClick={(e) => { e.preventDefault(); go('', { tab: t.id || null }) }}
@@ -36,7 +37,7 @@ export default function Dashboard() {
         ))}
       </nav>
       {/* Keyed by person, so filters and boards start fresh when the sample user changes. */}
-      <Suspense fallback={<p role="status" className="py-16 text-center text-mute">Opening</p>}>
+      <Suspense fallback={<Skeleton label="Opening" />}>
         {tab === 'widgets' ? <Widgets key={user.id} />
           : view === 'overview' ? <Overview key={user.id} controls={controls} /> : <MyWork key={user.id} controls={controls} />}
       </Suspense>

@@ -1,11 +1,12 @@
 import { ChevronDown, Menu, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cn, storage } from '../lib'
 import { href, nameOf, usePage, type NavEntry, type NavSection } from '../nav'
 import { visibleNav } from '../pms/access'
 import { useSession } from '../pms/store'
 import { useWaitingForMe } from '../pms/waiting'
 import { openCommandMenu, SHORTCUT } from './CommandMenu'
+import { leave } from './leave'
 
 /** Items waiting on the person viewing, beside the approval links. The dashboard counts the same way. */
 function useBadges(): Record<string, number> {
@@ -14,7 +15,7 @@ function useBadges(): Record<string, number> {
 }
 const Badge = ({ n }: { n?: number }) => (n ? <span className="num ml-auto shrink-0 rounded-full bg-accent-bg px-2 text-xs font-semibold text-accent" aria-label={`${n} waiting for you`}>{n}</span> : null)
 
-const link = (on: boolean) => cn('ctl flex w-full items-center gap-3 rounded-box px-3 text-left transition-colors', on ? 'bg-card font-semibold text-ink' : 'text-mute hover:bg-card/60 hover:text-ink')
+const link = (on: boolean) => cn('ctl flex w-full items-center gap-3 rounded-box px-3 text-left transition-colors active:bg-card', on ? 'bg-card font-semibold text-ink shadow-rest' : 'text-mute hover:bg-card/60 hover:text-ink')
 
 const Logo = () => (
   <span className="flex items-center gap-2 text-base font-semibold tracking-tight">
@@ -36,6 +37,11 @@ function Foot() {
   )
 }
 
+/** Folds its contents away with a glide. What is folded is hidden from the keyboard and from screen readers too. */
+const Fold = ({ open, children }: { open: boolean; children: ReactNode }) => (
+  <div className="fold" data-shut={open ? undefined : ''} aria-hidden={open ? undefined : true}><div>{children}</div></div>
+)
+
 /** An entry with pages under it, such as Approvals. */
 function Group({ entry, page, badges }: { entry: NavEntry; page: string; badges: Record<string, number> }) {
   const items = entry.items!
@@ -50,13 +56,13 @@ function Group({ entry, page, badges }: { entry: NavEntry; page: string; badges:
         {!open && <Badge n={badges[entry.label]} />}
         <ChevronDown size={16} aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
       </button>
-      {open && (
+      <Fold open={open}>
         <ul className="ml-5 border-l border-line pl-2">
           {items.map((label) => (
             <li key={label}><a href={href(label)} aria-current={label === page ? 'page' : undefined} className={link(label === page)}><span className="truncate">{nameOf(label)}</span><Badge n={badges[label]} /></a></li>
           ))}
         </ul>
-      )}
+      </Fold>
     </div>
   )
 }
@@ -84,7 +90,7 @@ function Section({ s, page, badges }: { s: NavSection; page: string; badges: Rec
           {s.title}<ChevronDown size={14} aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
         </button>
       ) : <p className="px-3 pb-2 text-xs font-medium text-mute">{s.title}</p>)}
-      {open && entries}
+      {s.collapsible ? <Fold open={open}>{entries}</Fold> : entries}
     </div>
   )
 }
@@ -119,6 +125,7 @@ function Links() {
 export default function Sidebar() {
   const drawer = useRef<HTMLDialogElement>(null)
   const page = usePage()
+  const shut = () => { leave(drawer.current); drawer.current?.close() }
   useEffect(() => drawer.current?.close(), [page])
   return (
     <>
@@ -135,11 +142,11 @@ export default function Sidebar() {
         </span>
       </div>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a click on the dialog itself is its backdrop; the native dialog handles Escape */}
-      <dialog ref={drawer} aria-label="Menu" className="drawer lg:hidden" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <dialog ref={drawer} aria-label="Menu" className="drawer lg:hidden" onCancel={(e) => { e.preventDefault(); shut() }} onClick={(e) => e.target === e.currentTarget && shut()}>
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between py-2 pl-4 pr-2">
             <Logo />
-            <button type="button" aria-label="Close menu" onClick={() => drawer.current?.close()} className="grid size-11 place-items-center rounded-box"><X size={18} /></button>
+            <button type="button" aria-label="Close menu" onClick={shut} className="grid size-11 place-items-center rounded-box"><X size={18} /></button>
           </div>
           <Links />
         </div>

@@ -89,7 +89,7 @@ export function DocSheet({ kind, id, onClose, onEdit }: { kind: DocKind; id: str
         ))}
       </>}>
       <div className="grid gap-4">
-        {blockedWhy.length > 0 && <Note tone="info">{blockedWhy.join(' ')}</Note>}
+        {blockedWhy.length > 0 && <Note tone="info">{blockedWhy.map((w) => <span key={w} className="block">{w}</span>)}</Note>}
         {doc.status === 'Returned' && <Note tone="late">Returned: {[...doc.history].reverse().find((h) => h.action === 'Returned')?.remarks}</Note>}
         <Section title="Details">
           <Dl cols={3} rows={[
